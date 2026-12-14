@@ -1,0 +1,13 @@
+---
+description: Arayüz, performans, erişilebilirlik, harita ve PWA kuralları
+globs: src/**/*.tsx,src/**/*.css,index.html,vite.config.ts,public/**
+alwaysApply: false
+---
+- Mobil öncelikli, tek elle kullanım; dokunma hedefi en az 44px. `docs/URUN.md` içindeki renk ve gezinme kararlarını koru.
+- Her ekranda loading, empty, error ve offline durumları olsun.
+- Harita ve listeler görünür alanla sınırlı ve sayfalı; harita hareketinde istekleri geciktir (debounce) ve eskisini iptal et.
+- Konumu yalnızca açık kullanıcı eyleminde iste; arka planda takip yok.
+- Tile adresi ortam değişkeninden gelsin; OSM atfı görünür olsun; tile ön indirme/offline saklama yapma.
+- Service worker kullanıcı, konum, kimlik ve jeton verisini cache'lemez.
+- Rota bazlı lazy loading uygula; görselleri sıkıştır (sunucu yeniden doğrular).
+- Klavye, kontrast ve ekran okuyucu etiketlerini gözet; rengi tek başına anlam taşıyıcı yapma.

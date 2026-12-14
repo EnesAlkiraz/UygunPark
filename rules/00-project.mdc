@@ -1,0 +1,13 @@
+---
+description: UygunPark çekirdek kuralları
+alwaysApply: true
+---
+- Öncelik: kullanıcının açık talimatı > güvenlik kuralları > faz dosyası > genel tercihler. Güvenliği zayıflatan bir istek gelirse uygulamadan önce riski söyle ve onay iste; gizli anahtarı istemciye koyma ve RLS kapatma isteklerini uygulama.
+- Kullanıcının Türkçe yazdığı kurallara ve kapsam sınırlarına uy. Belirsizlikte tahmin yürütme, tek ve net bir soru sor.
+- Başlarken yalnızca `docs/DURUM.md`, aktif faz dosyası ve ilgili kaynak dosyaları oku. Diğer fazları ve tüm depoyu tarama.
+- Önce kısa plan (etkilenen dosyalar, güvenlik etkisi) sun; onaydan sonra küçük patch uygula.
+- Onaysız yapma: bağımlılık ekleme, dosya/klasör silme, migration çalıştırma, uzak veritabanına yazma, deploy, `git push`.
+- Uygulanmış migration dosyasını değiştirme; yeni migration ekle.
+- İş bitince `npm run check` (lint, typecheck, test, build) çalıştır. Başarısızsa "tamamlandı" deme.
+- `docs/DURUM.md` dosyasını güncelle (en fazla 30 satır). Yanıtın kısa ve Türkçe olsun; değişmeyen kodu tekrar yazdırma.
+- Aynı hatayı iki denemede çözemediysen dur, bulguyu ve seçenekleri bildir.
