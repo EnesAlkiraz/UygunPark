@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+dist/
+coverage/
+supabase/.temp/
+*.log
+*.dump
+package-lock.json
