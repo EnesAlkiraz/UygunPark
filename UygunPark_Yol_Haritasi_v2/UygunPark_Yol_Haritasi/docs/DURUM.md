@@ -1,5 +1,5 @@
-# Durum (en fazla 30 satır tutun)
-- Aktif faz: 01
-- Son tamamlanan iş: Faz 0 — ürün kararları ve Akademik Demo / Taslak hukuk notları
-- Sıradaki iş: proje temeli ve mimari
-- Açık sorunlar: —
+# Durum
+- Aktif faz: 01 tamam. `npm run check` geçti (lint, typecheck, Vitest, build).
+- Kapsam dışı: ayrı Supabase projeleri (N/A). GitHub Actions eklenmedi.
+- Sıradaki: faz 02 — veritabanı ve güvenlik.
+- Not: `.nvmrc` ve `package-lock.json` hazır; git commit atılmadı.

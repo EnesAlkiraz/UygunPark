@@ -1,5 +1,5 @@
-# Durum (en fazla 30 satır tutun)
-- Aktif faz: 00
-- Son tamamlanan iş: ürün kararları kesinleşti (GPS 50 m, kilit 1, günlük 5/5, dolma 5–30 dk, ömür 60 dk, yaş 18, özel alan yok)
-- Sıradaki iş: hukuk metin taslakları (kullanım, topluluk, KVKK) — avukat onayı gerekir
-- Açık sorunlar: kupon marka izinleri ve yurt dışı aktarım dayanağı belirsiz
+# Durum
+- Aktif faz: 01 tamam. `npm run check` geçti (lint, typecheck, Vitest, build).
+- Kapsam dışı: ayrı Supabase projeleri (N/A). GitHub Actions eklenmedi.
+- Sıradaki: faz 02 — veritabanı ve güvenlik.
+- Not: `.nvmrc` ve `package-lock.json` hazır; git commit atılmadı.
