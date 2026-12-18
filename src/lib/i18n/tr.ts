@@ -61,6 +61,19 @@ export const DURATION = {
   fillEta: (minutes: number, label: string) => `Tahmini dolma: ${label} (${formatInteger(minutes)} dakika)`,
 } as const
 
+export const PWA = {
+  updateReady: 'Yeni sürüm hazır.',
+  updateAction: 'Güncelle',
+  iosInstallTitle: 'iPhone’da ana ekrana ekle',
+  iosInstallSteps:
+    'Safari’de Paylaş (kare ve ok) simgesine dokun, ardından «Ana Ekrana Ekle»yi seçin. Kurulum istemi otomatik gösterilmez.',
+  iosInstallDismiss: 'Tamam',
+  offlineTitle: 'Çevrimdışı',
+  offlineBody:
+    'Bağlantı yokken yalnızca uygulama kabuğu açılır; canlı ilanlar, harita karoları ve hesap verisi gösterilmez.',
+  skipToContent: 'İçeriğe atla',
+} as const
+
 export const ASYNC = {
   loading: 'Yükleniyor…',
   offline: 'Çevrimdışısınız. Bağlantı gelince sayfa yenilenebilir.',

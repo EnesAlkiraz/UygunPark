@@ -272,7 +272,13 @@ export function SharePage() {
             />
           </label>
           {preview ? (
-            <img className="h-40 w-full rounded-2xl object-cover" src={preview} alt="Paylaşılacak park yeri" />
+            <img
+              className="h-40 w-full rounded-2xl object-cover"
+              src={preview}
+              alt="Paylaşılacak park yeri"
+              loading="lazy"
+              decoding="async"
+            />
           ) : null}
           <button className={secondaryButtonClass} type="button" disabled={!spot || busy} onClick={() => void onReport()}>
             Bildir

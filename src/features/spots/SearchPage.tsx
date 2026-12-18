@@ -456,6 +456,8 @@ export function SearchPage() {
               className="max-h-36 w-full rounded-2xl object-cover"
               src={selected.photoUrl}
               alt="Park yeri fotoğrafı"
+              loading="lazy"
+              decoding="async"
             />
           ) : (
             <div className="flex h-28 items-center justify-center rounded-2xl bg-canvas text-sm text-muted">

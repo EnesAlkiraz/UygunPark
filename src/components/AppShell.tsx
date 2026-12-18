@@ -2,8 +2,11 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { AppHeader } from '@/components/AppHeader'
 import { BottomNav } from '@/components/BottomNav'
 import { FirstUseIntro } from '@/components/FirstUseIntro'
+import { IosInstallHint } from '@/components/IosInstallHint'
 import { NoticeBanner } from '@/components/NoticeBanner'
+import { PwaUpdateBanner } from '@/components/PwaUpdateBanner'
 import { useAuth } from '@/hooks/useAuth'
+import { PWA } from '@/lib/i18n/tr'
 
 const MAIN_TAB_PATHS = new Set(['/harita', '/paylas', '/oduller', '/profil'])
 
@@ -13,13 +16,24 @@ export function AppShell() {
   const showBottomNav = Boolean(session && MAIN_TAB_PATHS.has(location.pathname))
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="min-h-dvh bg-canvas text-ink pt-[env(safe-area-inset-top)]">
+      <a
+        href="#main-content"
+        className="absolute -left-[9999px] top-4 z-50 rounded-lg bg-surface px-4 py-2 text-ink shadow-md focus:left-4"
+      >
+        {PWA.skipToContent}
+      </a>
       <AppHeader />
+      <IosInstallHint />
+      <PwaUpdateBanner />
       <NoticeBanner />
       {session ? <FirstUseIntro /> : null}
-      <div className={showBottomNav ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))]' : ''}>
+      <main
+        id="main-content"
+        className={showBottomNav ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))]' : ''}
+      >
         <Outlet />
-      </div>
+      </main>
       {showBottomNav ? <BottomNav /> : null}
     </div>
   )

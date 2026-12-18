@@ -17,7 +17,11 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-muted/15 bg-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex min-h-14 max-w-lg items-center gap-2 px-4">
-        <Link className="shrink-0 text-base font-semibold text-accent-dark" to={session ? '/harita' : '/'}>
+        <Link
+          className="shrink-0 text-base font-semibold text-accent-dark"
+          to={session ? '/harita' : '/'}
+          aria-label="UygunPark ana sayfa"
+        >
           UygunPark
         </Link>
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs sm:text-sm">

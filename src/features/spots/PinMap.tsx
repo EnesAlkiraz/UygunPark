@@ -44,7 +44,9 @@ export function PinMap({ lat, lng, onMove }: PinMapProps) {
           drag.current = null
         }}
       >
-        {tile ? <img className="h-full w-full object-cover" src={tile} alt="" /> : null}
+        {tile ? (
+          <img className="h-full w-full object-cover" src={tile} alt="" loading="lazy" decoding="async" />
+        ) : null}
         <span className="absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-full rounded-full border-2 border-surface bg-accent" />
       </div>
       <p className="text-xs text-muted">

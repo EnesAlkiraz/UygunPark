@@ -18,3 +18,12 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
 }
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-dark);
+  outline-offset: 2px;
+}

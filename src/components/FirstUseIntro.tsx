@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { buttonClass, cardClass } from '@/components/Screen'
 import { hasSeenIntro, markIntroSeen } from '@/lib/introSeen'
 import { INTRO, TOPLULUK_KURALLARI } from '@/lib/i18n/tr'
 
 export function FirstUseIntro() {
   const [open, setOpen] = useState(() => !hasSeenIntro())
+  const dismissRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (open) dismissRef.current?.focus()
+  }, [open])
 
   if (!open) return null
 
@@ -35,7 +40,7 @@ export function FirstUseIntro() {
             <li key={rule}>{rule}</li>
           ))}
         </ul>
-        <button className={`${buttonClass} mt-6`} type="button" onClick={dismiss}>
+        <button ref={dismissRef} className={`${buttonClass} mt-6`} type="button" onClick={dismiss}>
           {INTRO.dismiss}
         </button>
       </div>

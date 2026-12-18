@@ -1,11 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
-import { HomePage } from '@/features/home/HomePage'
-import { NotFoundPage } from '@/app/NotFoundPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 
+const HomePage = lazy(async () => ({ default: (await import('@/features/home/HomePage')).HomePage }))
 const LoginPage = lazy(async () => ({ default: (await import('@/features/auth/LoginPage')).LoginPage }))
 const RegisterPage = lazy(async () => ({ default: (await import('@/features/auth/RegisterPage')).RegisterPage }))
 const ForgotPasswordPage = lazy(async () => ({
@@ -31,6 +30,9 @@ const RewardsPage = lazy(async () => ({
 }))
 const AdminPage = lazy(async () => ({
   default: (await import('@/features/admin/AdminPage')).AdminPage,
+}))
+const NotFoundPage = lazy(async () => ({
+  default: (await import('@/app/NotFoundPage')).NotFoundPage,
 }))
 
 function Pending() {
