@@ -1,0 +1,23 @@
+-- Canlı veritabanı yokken npm run db:test bu ALLOW/DENY maddelerinin
+-- migration metninde karşılığı olduğunu doğrular. Migration uygulamaz.
+
+-- ALLOW profiles_select_own | authenticated kendi profilini okur
+-- DENY profiles_update_own | baska hesap profili guncellenemez
+-- ALLOW vehicles_insert_own | authenticated kendi aracini ekler
+-- DENY revoke all on table public.profiles from public, anon, authenticated | anon profil okuyamaz
+-- ALLOW rewards_select_active | anon aktif odul katalogunu okur
+-- DENY audit_log_reject_client_write | denetim kaydina istemci yazamaz
+-- ALLOW parking_spots_select_public_or_own | acik ilan okunur, sahip ayri tabloda
+-- DENY spot_owners_select_own | baskasinin sahip satiri okunamaz
+-- ALLOW token_ledger_select_own | kendi jeton hareketini okur
+-- DENY token_ledger_block_mutation | ledger update ve delete kapali
+-- ALLOW consents_insert_own | kendi onay kaydini ekler
+-- DENY user_roles_reject_client_write | istemci rol yazamaz
+-- ALLOW create_parking_spot | oturumlu kullanici ilan RPC calistirir
+-- DENY revoke all on function public.%I(%s) from public, anon, authenticated | anon execute alamaz
+-- DENY kendi ilanini kilitleyemez | sahip kendi ilanini kilitleyemez
+-- DENY istek sınırı aşıldı | RPC hiz siniri
+-- ALLOW token_ledger_one_earn_per_spot | ilan basina tek kazanc
+-- DENY demo_arrival_bypass boolean not null default false | varis atlatmasi kapali baslar
+-- ALLOW using gist (geog) | konum GiST indeksi
+-- DENY spot-photos | ozel fotograf yalnizca sahip klasoru

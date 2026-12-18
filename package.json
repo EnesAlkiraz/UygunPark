@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
+    "db:test": "node supabase/tests/static-check.mjs",
     "format": "prettier --write .",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
