@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { resolveAccuracy, tileImageUrl } from '@/features/spots/location'
+import { clampLat, clampLng, resolveAccuracy, tileImageUrl } from '@/features/spots/location'
 import { publishBlock } from '@/features/spots/rules'
 
 describe('paylaşım kuralları', () => {
+  it('aşırı enlem/boylamı kırpar', () => {
+    expect(clampLat(95)).toBe(90)
+    expect(clampLng(200)).toBe(180)
+    expect(clampLat(Number.NaN)).toBe(0)
+  })
+
   it('pin doğruluğunu 50 m ile sınırlar', () => {
     expect(resolveAccuracy('gps', 12)).toBe(12)
     expect(resolveAccuracy('gps', 80)).toBe(50)

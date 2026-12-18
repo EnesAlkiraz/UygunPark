@@ -19,6 +19,8 @@ describe('varış kuralları', () => {
   it('GPS doğruluğu 50 m sınırını uygular', () => {
     expect(arrivalAccuracyIssue(40)).toBeNull()
     expect(arrivalAccuracyIssue(51)).toMatch(/doğruluğu/)
+    expect(arrivalAccuracyIssue(-1)).toMatch(/doğruluğu/)
+    expect(arrivalAccuracyIssue(Number.NaN)).toMatch(/doğruluğu/)
   })
 
   it('bypass mesafe kontrolünü kapatır', () => {
