@@ -71,6 +71,9 @@ export function SpotMap({
           onBoundsChangeRef.current(boundsToPayload(map.getBounds()))
         })
         onBoundsChangeRef.current(boundsToPayload(map.getBounds()))
+        window.requestAnimationFrame(() => {
+          map.invalidateSize()
+        })
       } catch {
         onMapErrorRef.current()
       }
@@ -113,7 +116,10 @@ export function SpotMap({
     const map = mapRef.current
     if (!map) return
     if (Number.isFinite(centerLat) && Number.isFinite(centerLng)) {
-      map.panTo([centerLat, centerLng], { animate: false })
+      map.setView([centerLat, centerLng], Math.max(map.getZoom(), 15), { animate: true })
+      window.requestAnimationFrame(() => {
+        map.invalidateSize()
+      })
     }
   }, [centerLat, centerLng])
 

@@ -1,5 +1,7 @@
-import { useRef } from 'react'
-import { clampLat, clampLng, tileImageUrl } from '@/features/spots/location'
+import { useEffect, useRef } from 'react'
+import type { Map as LeafletMap, Marker } from 'leaflet'
+import { readTileUrlTemplate } from '@/features/spots/mapConfig'
+import { clampLat, clampLng } from '@/features/spots/location'
 
 type PinMapProps = {
   lat: number
@@ -8,51 +10,89 @@ type PinMapProps = {
 }
 
 export function PinMap({ lat, lng, onMove }: PinMapProps) {
-  const drag = useRef<{ x: number; y: number; lat: number; lng: number } | null>(null)
-  const template = import.meta.env.VITE_TILE_URL ?? ''
-  const tile = tileImageUrl(template, lat, lng)
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const mapRef = useRef<LeafletMap | null>(null)
+  const markerRef = useRef<Marker | null>(null)
+  const onMoveRef = useRef(onMove)
 
-  function nudge(dLat: number, dLng: number): void {
-    onMove(clampLat(lat + dLat), clampLng(lng + dLng))
-  }
+  useEffect(() => {
+    onMoveRef.current = onMove
+  }, [onMove])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const leaflet = await import('leaflet')
+        await import('leaflet/dist/leaflet.css')
+        if (cancelled || !hostRef.current || mapRef.current) return
+
+        const map = leaflet.map(hostRef.current, {
+          center: [lat, lng],
+          zoom: 16,
+          zoomControl: true,
+        })
+        leaflet
+          .tileLayer(readTileUrlTemplate(), {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 19,
+          })
+          .addTo(map)
+
+        const marker = leaflet.marker([lat, lng], { draggable: true }).addTo(map)
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng()
+          onMoveRef.current(clampLat(pos.lat), clampLng(pos.lng))
+        })
+
+        mapRef.current = map
+        markerRef.current = marker
+        window.requestAnimationFrame(() => {
+          map.invalidateSize()
+        })
+      } catch {
+        /* harita alanı boş kalır */
+      }
+    })()
+
+    return () => {
+      cancelled = true
+      mapRef.current?.remove()
+      mapRef.current = null
+      markerRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    const marker = markerRef.current
+    if (!map || !marker) return
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    const current = marker.getLatLng()
+    if (Math.abs(current.lat - lat) > 1e-7 || Math.abs(current.lng - lng) > 1e-7) {
+      marker.setLatLng([lat, lng])
+    }
+    map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true })
+    window.requestAnimationFrame(() => {
+      map.invalidateSize()
+    })
+  }, [lat, lng])
 
   return (
     <div className="flex flex-col gap-2">
       <div
-        className="relative h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner"
+        ref={hostRef}
+        className="h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner sm:h-56"
         role="application"
-        tabIndex={0}
-        aria-label="Park pini. Sürükleyin veya ok tuşlarıyla kaydırın."
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowUp') nudge(0.0002, 0)
-          if (event.key === 'ArrowDown') nudge(-0.0002, 0)
-          if (event.key === 'ArrowLeft') nudge(0, -0.0002)
-          if (event.key === 'ArrowRight') nudge(0, 0.0002)
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          drag.current = { x: event.clientX, y: event.clientY, lat, lng }
-        }}
-        onPointerMove={(event) => {
-          const start = drag.current
-          if (!start) return
-          const dx = event.clientX - start.x
-          const dy = event.clientY - start.y
-          onMove(clampLat(start.lat - dy * 0.00008), clampLng(start.lng + dx * 0.00008))
-        }}
-        onPointerUp={() => {
-          drag.current = null
-        }}
-      >
-        {tile ? (
-          <img className="h-full w-full object-cover" src={tile} alt="" loading="lazy" decoding="async" />
-        ) : null}
-        <span className="absolute top-1/2 left-1/2 flex size-8 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-surface bg-gradient-to-br from-accent to-accent-dark text-xs font-bold text-white shadow-lg">
-          P
-        </span>
-      </div>
+        aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarlayın."
+      />
       <p className="text-xs text-muted">
-        {tile ? '© OpenStreetMap katkıda bulunanlar' : 'Önizleme haritası. Pini sürükleyin veya koordinat girin.'}
+        ©{' '}
+        <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
+          OpenStreetMap
+        </a>{' '}
+        katkıda bulunanlar · Pini sürükleyerek düzeltin
       </p>
     </div>
   )

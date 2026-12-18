@@ -75,6 +75,39 @@ export function SharePage() {
     setAccuracy(50)
   }
 
+  async function acquireLocationForMap(): Promise<boolean> {
+    if (demo) {
+      setPinReady(true)
+      setLocNote('Haritada pini sürükleyerek konumu ayarlayın.')
+      return true
+    }
+    setLocDenied(false)
+    setLocNote('Konum alınıyor…')
+    try {
+      const fix = await requestShareFix()
+      setLat(fix.lat)
+      setLng(fix.lng)
+      if (fix.accuracyM > 50) {
+        setSource('pin')
+        setAccuracy(50)
+        setLocNote('Konum doğruluğu 50 m’den kötü. Pini düzeltin.')
+      } else {
+        setSource('gps')
+        setAccuracy(fix.accuracyM)
+        setLocNote('Haritada konumunuz gösterildi. Pini sürükleyerek ince ayar yapın.')
+      }
+      setPinReady(true)
+      return true
+    } catch (error) {
+      setSource('pin')
+      setAccuracy(50)
+      setLocDenied(true)
+      setPinReady(true)
+      setLocNote(shareMessage(error))
+      return false
+    }
+  }
+
   async function onFile(file: File | undefined): Promise<void> {
     if (!file || !unlocked) return
     setStatus(loadingStatus)
@@ -105,26 +138,7 @@ export function SharePage() {
     }
     if (!demo && !pinReady) {
       setStatus(loadingStatus)
-      try {
-        const fix = await requestShareFix()
-        setLat(fix.lat)
-        setLng(fix.lng)
-        if (fix.accuracyM > 50) {
-          setSource('pin')
-          setAccuracy(50)
-          setLocNote('Konum doğruluğu 50 m’den kötü. Pini düzeltin.')
-        } else {
-          setSource('gps')
-          setAccuracy(fix.accuracyM)
-          setLocNote('Pini sürükleyerek düzeltebilirsiniz.')
-        }
-      } catch (error) {
-        setSource('pin')
-        setAccuracy(50)
-        setLocDenied(true)
-        setLocNote(shareMessage(error))
-      }
-      setPinReady(true)
+      await acquireLocationForMap()
       setStatus(idleStatus)
       return
     }
@@ -375,7 +389,25 @@ export function SharePage() {
             </label>
           </div>
         ) : (
-          <p className="text-sm text-muted">Konum, paylaş veya «Konumu al» ile istenir; reddedilirse pini elle ayarlayın.</p>
+          <div className={`${cardClass} flex flex-col gap-2 border-accent/20`}>
+            <p className="text-sm font-semibold text-ink">Aktüel konum</p>
+            <p className="text-sm text-muted">
+              Konum yalnızca bu paylaşım için istenir. Haritada görmek için düğmeye basın; izin vermezseniz pini elle ayarlayın.
+            </p>
+            <button
+              className={secondaryButtonClass}
+              type="button"
+              disabled={busy}
+              onClick={() => void acquireLocationForMap()}
+            >
+              Haritada konumumu göster
+            </button>
+            {locNote ? (
+              <p role="status" className="text-sm text-muted">
+                {locNote}
+              </p>
+            ) : null}
+          </div>
         )}
         <FormNotice status={status} />
         {unlocked && photo ? (
