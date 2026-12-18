@@ -1,0 +1,210 @@
+import { SIGNED_URL_SECONDS } from '@/features/spots/constants'
+import { encodedPhotoIssue } from '@/features/spots/photo'
+import { publishBlock, shareFieldsSchema } from '@/features/spots/rules'
+import type { DbLengthBand, DbVehicleClass } from '@/types'
+import type { FillEta } from '@/features/spots/constants'
+
+export type SharedSpot = {
+  id: string
+  ownerId: string
+  status: 'open' | 'closed'
+  lat: number
+  lng: number
+  accuracyM: number
+  fillEtaMinutes: FillEta
+  vehicleClass: DbVehicleClass
+  lengthBand: DbLengthBand
+  photoPath: string
+  signedUrl: string
+  signedUntil: string
+  tokensAwarded: 0
+  createdAt: string
+  idempotencyKey: string
+}
+
+export type ShareDraft = {
+  userId: string
+  idempotencyKey: string
+  vehicleClass: DbVehicleClass
+  lengthBand: DbLengthBand
+  fillEtaMinutes: FillEta
+  lat: number
+  lng: number
+  accuracyM: number
+  width: number
+  height: number
+  blob: Blob
+}
+
+type ReportRow = {
+  spotId: string
+  reporterId: string
+  idempotencyKey: string
+}
+
+const SPOTS_KEY = 'uygunpark.demo.spots'
+const REPORTS_KEY = 'uygunpark.demo.reports'
+
+let hydrated = false
+let spots: SharedSpot[] = []
+let reports: ReportRow[] = []
+let fault: 'insert' | null = null
+const blobs = new Map<string, Blob>()
+const inflight = new Set<string>()
+
+function storage(): Storage | null {
+  if (typeof localStorage === 'undefined') return null
+  return localStorage
+}
+
+function hydrate(): void {
+  if (hydrated) return
+  hydrated = true
+  const store = storage()
+  if (!store) return
+  try {
+    const rawSpots = store.getItem(SPOTS_KEY)
+    const rawReports = store.getItem(REPORTS_KEY)
+    if (rawSpots) spots = JSON.parse(rawSpots) as SharedSpot[]
+    if (rawReports) reports = JSON.parse(rawReports) as ReportRow[]
+  } catch {
+    spots = []
+    reports = []
+  }
+}
+
+function persist(): void {
+  const store = storage()
+  if (!store) return
+  store.setItem(SPOTS_KEY, JSON.stringify(spots))
+  store.setItem(REPORTS_KEY, JSON.stringify(reports))
+}
+
+function signDemoUrl(path: string, now: number): { signedUrl: string; signedUntil: string } {
+  const signedUntil = new Date(now + SIGNED_URL_SECONDS * 1000).toISOString()
+  return {
+    signedUrl: `demo-signed://${encodeURIComponent(path)}?exp=${encodeURIComponent(signedUntil)}`,
+    signedUntil,
+  }
+}
+
+function photoPath(userId: string, idempotencyKey: string): string {
+  return `${userId}/${idempotencyKey}.jpg`
+}
+
+export function resetDemoSpotsForTests(): void {
+  spots = []
+  reports = []
+  blobs.clear()
+  inflight.clear()
+  fault = null
+  hydrated = true
+  storage()?.removeItem(SPOTS_KEY)
+  storage()?.removeItem(REPORTS_KEY)
+}
+
+export function installShareFaultForTests(next: 'insert' | null): void {
+  fault = next
+}
+
+export function demoPhotoCountForTests(): number {
+  return blobs.size
+}
+
+export function demoRewardCountForTests(): number {
+  return 0
+}
+
+export async function shareDemoSpot(input: ShareDraft, now = Date.now()): Promise<SharedSpot> {
+  hydrate()
+  const parsed = shareFieldsSchema.safeParse(input)
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Formu kontrol edin.')
+
+  const replay = spots.find((spot) => spot.ownerId === input.userId && spot.idempotencyKey === input.idempotencyKey)
+  if (replay) return { ...replay, ...signDemoUrl(replay.photoPath, now), tokensAwarded: 0 }
+
+  const lock = `${input.userId}:${input.idempotencyKey}`
+  if (inflight.has(lock)) throw new Error('Gönderim sürüyor.')
+  inflight.add(lock)
+  const path = photoPath(input.userId, input.idempotencyKey)
+  let stored = false
+  try {
+    const block = publishBlock(
+      now,
+      spots.filter((spot) => spot.ownerId === input.userId).map((spot) => Date.parse(spot.createdAt)),
+    )
+    if (block) throw new Error(block)
+    const imageIssue = encodedPhotoIssue({
+      type: input.blob.type,
+      size: input.blob.size,
+      width: input.width,
+      height: input.height,
+    })
+    if (imageIssue) throw new Error(imageIssue)
+
+    blobs.set(path, input.blob)
+    stored = true
+    if (fault === 'insert') {
+      fault = null
+      throw new Error('kayıt başarısız')
+    }
+
+    const signed = signDemoUrl(path, now)
+    const spot: SharedSpot = {
+      id: crypto.randomUUID(),
+      ownerId: input.userId,
+      status: 'open',
+      lat: input.lat,
+      lng: input.lng,
+      accuracyM: input.accuracyM,
+      fillEtaMinutes: input.fillEtaMinutes,
+      vehicleClass: input.vehicleClass,
+      lengthBand: input.lengthBand,
+      photoPath: path,
+      signedUrl: signed.signedUrl,
+      signedUntil: signed.signedUntil,
+      tokensAwarded: 0,
+      createdAt: new Date(now).toISOString(),
+      idempotencyKey: input.idempotencyKey,
+    }
+    spots = [...spots, spot]
+    persist()
+    return spot
+  } catch (error) {
+    if (stored) blobs.delete(path)
+    throw error
+  } finally {
+    inflight.delete(lock)
+  }
+}
+
+export async function cancelDemoSpot(userId: string, spotId: string): Promise<SharedSpot> {
+  hydrate()
+  const spot = spots.find((item) => item.id === spotId)
+  if (!spot || spot.ownerId !== userId || spot.status !== 'open') {
+    if (spot?.ownerId === userId && spot.status === 'closed') return spot
+    throw new Error('İlan iptal edilemedi.')
+  }
+  const next: SharedSpot = { ...spot, status: 'closed' }
+  spots = spots.map((item) => (item.id === spotId ? next : item))
+  blobs.delete(spot.photoPath)
+  persist()
+  return next
+}
+
+export async function reportDemoSpot(userId: string, spotId: string, idempotencyKey: string): Promise<{ ok: true }> {
+  hydrate()
+  const spot = spots.find((item) => item.id === spotId)
+  if (!spot) throw new Error('İlan bulunamadı.')
+  const replay = reports.find((item) => item.reporterId === userId && item.idempotencyKey === idempotencyKey)
+  if (replay) return { ok: true }
+  if (!reports.some((item) => item.spotId === spotId && item.reporterId === userId)) {
+    reports = [...reports, { spotId, reporterId: userId, idempotencyKey }]
+  }
+  const distinct = new Set(reports.filter((item) => item.spotId === spotId).map((item) => item.reporterId))
+  if (distinct.size >= 2 && spot.status === 'open') {
+    spots = spots.map((item) => (item.id === spotId ? { ...item, status: 'closed' } : item))
+  }
+  persist()
+  return { ok: true }
+}

@@ -17,9 +17,14 @@ export function HomePage() {
       </p>
       {demo ? <p className="text-sm text-muted">SMTP, CAPTCHA ve PWA e-posta dönüşü: N/A - yerel/demo.</p> : null}
       {session ? (
-        <Link className="min-h-11 w-fit content-center text-accent underline" to="/profil">
-          Profile git
-        </Link>
+        <div className="flex gap-4">
+          <Link className="min-h-11 content-center text-accent underline" to="/paylas">
+            Park yeri paylaş
+          </Link>
+          <Link className="min-h-11 content-center text-accent underline" to="/profil">
+            Profile git
+          </Link>
+        </div>
       ) : (
         <div className="flex gap-4">
           <Link className="min-h-11 content-center text-accent underline" to="/giris">

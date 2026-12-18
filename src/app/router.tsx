@@ -23,6 +23,7 @@ const ProfilePage = lazy(async () => ({ default: (await import('@/features/profi
 const OnboardingPage = lazy(async () => ({
   default: (await import('@/features/profile/OnboardingPage')).OnboardingPage,
 }))
+const SharePage = lazy(async () => ({ default: (await import('@/features/spots/SharePage')).SharePage }))
 
 function Pending() {
   return (
@@ -52,6 +53,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/profil', element: <ProfilePage /> },
           { path: '/profil/olustur', element: <OnboardingPage /> },
+          { path: '/paylas', element: <SharePage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

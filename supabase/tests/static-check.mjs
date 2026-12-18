@@ -10,12 +10,17 @@ function fail(message) {
   failures.push(message)
 }
 
-const files = readdirSync(migrationDir).filter((name) => name.endsWith('.sql'))
-if (files.length !== 1) {
-  fail(`tek migration bekleniyor, bulunan: ${files.join(', ') || '(yok)'}`)
-}
+const files = readdirSync(migrationDir)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+if (files.length < 1) fail('migration yok')
 
-const sql = files.length === 0 ? '' : readFileSync(join(migrationDir, files[0]), 'utf8')
+const sql = files.map((name) => readFileSync(join(migrationDir, name), 'utf8')).join('\n')
+const shareName = '20261218143000_share_photo_cancel.sql'
+const share = files.includes(shareName) ? readFileSync(join(migrationDir, shareName), 'utf8') : ''
+if (!share.includes('cancel_parking_spot')) fail('iptal rpc yok')
+if (!share.includes('p_photo_path')) fail('fotoğraf doğrulaması yok')
+if (/share_earn|token_ledger|park_earn/.test(share)) fail('paylaşım migrationunda jeton var')
 const seed = readFileSync(join(root, 'supabase', 'seed.sql'), 'utf8')
 const scenarios = readFileSync(join(root, 'supabase', 'tests', 'rls_rpc_scenarios.sql'), 'utf8')
 
@@ -88,4 +93,4 @@ if (failures.length > 0) {
   for (const message of failures) console.error(message)
   process.exit(1)
 }
-console.log(`db:test geçti (${lines.length} senaryo, ${tables.length} tablo).`)
+console.log(`db:test geçti (${files.length} migration, ${lines.length} senaryo, ${tables.length} tablo).`)
