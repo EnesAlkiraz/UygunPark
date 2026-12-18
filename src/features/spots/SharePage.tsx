@@ -52,6 +52,8 @@ export function SharePage() {
   const [spot, setSpot] = useState<SharedSpot | null>(null)
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [failed, setFailed] = useState(false)
+  const [mapRecenterKey, setMapRecenterKey] = useState(demo ? 1 : 0)
+  const [locatingPin, setLocatingPin] = useState(false)
 
   const unlocked = photoStepUnlocked({
     vehicleClass,
@@ -75,13 +77,15 @@ export function SharePage() {
     setAccuracy(50)
   }
 
-  async function acquireLocationForMap(): Promise<boolean> {
+  async function applyGpsToPin(openMap: boolean): Promise<boolean> {
     if (demo) {
-      setPinReady(true)
+      if (openMap) setPinReady(true)
       setLocNote('Haritada pini sürükleyerek konumu ayarlayın.')
+      setMapRecenterKey((key) => key + 1)
       return true
     }
     setLocDenied(false)
+    setLocatingPin(true)
     setLocNote('Konum alınıyor…')
     try {
       const fix = await requestShareFix()
@@ -94,18 +98,33 @@ export function SharePage() {
       } else {
         setSource('gps')
         setAccuracy(fix.accuracyM)
-        setLocNote('Haritada konumunuz gösterildi. Pini sürükleyerek ince ayar yapın.')
+        setLocNote(
+          openMap
+            ? 'Haritada konumunuz gösterildi. Pini sürükleyerek ince ayar yapın.'
+            : 'Pin konumunuza taşındı. Gerekirse pini sürükleyin.',
+        )
       }
-      setPinReady(true)
+      if (openMap) setPinReady(true)
+      setMapRecenterKey((key) => key + 1)
       return true
     } catch (error) {
       setSource('pin')
       setAccuracy(50)
       setLocDenied(true)
-      setPinReady(true)
+      if (openMap) setPinReady(true)
       setLocNote(shareMessage(error))
       return false
+    } finally {
+      setLocatingPin(false)
     }
+  }
+
+  async function acquireLocationForMap(): Promise<boolean> {
+    return applyGpsToPin(true)
+  }
+
+  async function snapPinToMyLocation(): Promise<void> {
+    await applyGpsToPin(false)
   }
 
   async function onFile(file: File | undefined): Promise<void> {
@@ -361,7 +380,22 @@ export function SharePage() {
             <p className="text-sm text-muted">
               Konum doğrulandı (±{Math.round(resolveAccuracy(source, accuracy))} m). Pini sürükleyerek ince ayar yapın.
             </p>
-            <PinMap lat={lat} lng={lng} onMove={movePin} />
+            <PinMap
+              lat={lat}
+              lng={lng}
+              onMove={movePin}
+              recenterKey={mapRecenterKey}
+              onLocate={() => void snapPinToMyLocation()}
+              locating={locatingPin}
+            />
+            <button
+              className={secondaryButtonClass}
+              type="button"
+              disabled={busy || locatingPin}
+              onClick={() => void snapPinToMyLocation()}
+            >
+              {locatingPin ? 'Konum alınıyor…' : 'Pini konumuma taşı'}
+            </button>
             {locNote ? (
               <p role="status" className="text-sm text-muted">
                 {locNote}

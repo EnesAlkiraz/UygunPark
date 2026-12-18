@@ -1,15 +1,19 @@
 import { useEffect, useRef } from 'react'
 import type { Map as LeafletMap, Marker } from 'leaflet'
 import { readTileUrlTemplate } from '@/features/spots/mapConfig'
+import { dragPinDivIcon } from '@/features/spots/mapPinIcon'
 import { clampLat, clampLng } from '@/features/spots/location'
 
 type PinMapProps = {
   lat: number
   lng: number
   onMove: (lat: number, lng: number) => void
+  recenterKey?: number
+  onLocate?: () => void | Promise<void>
+  locating?: boolean
 }
 
-export function PinMap({ lat, lng, onMove }: PinMapProps) {
+export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating = false }: PinMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
@@ -39,7 +43,9 @@ export function PinMap({ lat, lng, onMove }: PinMapProps) {
           })
           .addTo(map)
 
-        const marker = leaflet.marker([lat, lng], { draggable: true }).addTo(map)
+        const marker = leaflet
+          .marker([lat, lng], { draggable: true, icon: dragPinDivIcon(leaflet) })
+          .addTo(map)
         marker.on('dragend', () => {
           const pos = marker.getLatLng()
           onMoveRef.current(clampLat(pos.lat), clampLng(pos.lng))
@@ -65,28 +71,44 @@ export function PinMap({ lat, lng, onMove }: PinMapProps) {
   }, [])
 
   useEffect(() => {
-    const map = mapRef.current
     const marker = markerRef.current
-    if (!map || !marker) return
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    if (!marker || !Number.isFinite(lat) || !Number.isFinite(lng)) return
     const current = marker.getLatLng()
     if (Math.abs(current.lat - lat) > 1e-7 || Math.abs(current.lng - lng) > 1e-7) {
       marker.setLatLng([lat, lng])
     }
+  }, [lat, lng])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || recenterKey <= 0) return
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
     map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true })
     window.requestAnimationFrame(() => {
       map.invalidateSize()
     })
-  }, [lat, lng])
+  }, [recenterKey, lat, lng])
 
   return (
     <div className="flex flex-col gap-2">
-      <div
-        ref={hostRef}
-        className="h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner sm:h-56"
-        role="application"
-        aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarlayın."
-      />
+      <div className="relative">
+        <div
+          ref={hostRef}
+          className="h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner sm:h-56"
+          role="application"
+          aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarlayın."
+        />
+        {onLocate ? (
+          <button
+            type="button"
+            className="absolute top-3 right-3 z-[1000] min-h-11 rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold text-accent-dark shadow-md backdrop-blur active:scale-95 disabled:opacity-60"
+            disabled={locating}
+            onClick={() => void onLocate()}
+          >
+            {locating ? 'Konum alınıyor…' : 'Konumuma git'}
+          </button>
+        ) : null}
+      </div>
       <p className="text-xs text-muted">
         ©{' '}
         <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
