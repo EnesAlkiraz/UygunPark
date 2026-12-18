@@ -1,5 +1,5 @@
 # Durum
-- **UI yenileme:** Zümrüt gradyan tema, ikonlu alt menü, harita üst araç çubuğu, paylaş/jeton/profil kart düzeni; kullanıcı arayüzünden «Demo» metinleri kaldırıldı.
+- **UI yenileme:** Harita üst paneli (okunaklı kart) + alt bottom sheet (ilan/boş durum); zoom alt kartın üstünde. Zümrüt tema, ikonlu alt menü.
 - **Tüm fazlar (01–11) tamamlandı** — yerel mock arka plan korunuyor.
 - Faz 11: `docs/ISLETIM_VE_IHLAL_PLANI.md`; kapalı beta N/A.
 - Faz 10: Vitest, `db:test`, audit temiz.
