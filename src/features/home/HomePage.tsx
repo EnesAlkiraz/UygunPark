@@ -1,17 +1,35 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '@/hooks/useAuth'
 import { usePublicEnv } from '@/hooks/usePublicEnv'
 
 export function HomePage() {
   const env = usePublicEnv()
+  const { session, demo } = useAuth()
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-6">
+    <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-lg flex-col justify-center gap-4 px-6">
       <p className="text-sm font-medium text-accent">UygunPark</p>
       <h1 className="text-3xl font-semibold">Yerel demo</h1>
       <p className="text-muted">
         {env.configured
-          ? 'Supabase istemcisi hazır.'
-          : 'Supabase henüz yapılandırılmadı. Kökteki .env.example değişkenlerini doldurun; gizli anahtar kullanmayın.'}
+          ? 'Supabase istemcisi hazır. Kayıt ve giriş gerçek Auth kullanır.'
+          : 'Supabase yok. Demo oturum ile kayıt, giriş ve profil açılır.'}
       </p>
+      {demo ? <p className="text-sm text-muted">SMTP, CAPTCHA ve PWA e-posta dönüşü: N/A - yerel/demo.</p> : null}
+      {session ? (
+        <Link className="min-h-11 w-fit content-center text-accent underline" to="/profil">
+          Profile git
+        </Link>
+      ) : (
+        <div className="flex gap-4">
+          <Link className="min-h-11 content-center text-accent underline" to="/giris">
+            Giriş
+          </Link>
+          <Link className="min-h-11 content-center text-accent underline" to="/kayit">
+            Kayıt
+          </Link>
+        </div>
+      )}
     </main>
   )
 }

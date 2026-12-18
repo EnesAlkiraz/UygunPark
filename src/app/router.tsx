@@ -1,13 +1,59 @@
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/app/NotFoundPage'
+import { RequireAuth } from '@/features/auth/RequireAuth'
+
+const LoginPage = lazy(async () => ({ default: (await import('@/features/auth/LoginPage')).LoginPage }))
+const RegisterPage = lazy(async () => ({ default: (await import('@/features/auth/RegisterPage')).RegisterPage }))
+const ForgotPasswordPage = lazy(async () => ({
+  default: (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage,
+}))
+const ResetPasswordPage = lazy(async () => ({
+  default: (await import('@/features/auth/ResetPasswordPage')).ResetPasswordPage,
+}))
+const VerifyEmailPage = lazy(async () => ({
+  default: (await import('@/features/auth/VerifyEmailPage')).VerifyEmailPage,
+}))
+const AuthCallbackPage = lazy(async () => ({
+  default: (await import('@/features/auth/AuthCallbackPage')).AuthCallbackPage,
+}))
+const ProfilePage = lazy(async () => ({ default: (await import('@/features/profile/ProfilePage')).ProfilePage }))
+const OnboardingPage = lazy(async () => ({
+  default: (await import('@/features/profile/OnboardingPage')).OnboardingPage,
+}))
+
+function Pending() {
+  return (
+    <p className="px-6 py-8 text-muted" role="status">
+      Yükleniyor…
+    </p>
+  )
+}
 
 const router = createBrowserRouter([
   {
-    element: <AppShell />,
+    element: (
+      <Suspense fallback={<Pending />}>
+        <AppShell />
+      </Suspense>
+    ),
     children: [
       { path: '/', element: <HomePage /> },
+      { path: '/giris', element: <LoginPage /> },
+      { path: '/kayit', element: <RegisterPage /> },
+      { path: '/parola-unuttum', element: <ForgotPasswordPage /> },
+      { path: '/parola-yenile', element: <ResetPasswordPage /> },
+      { path: '/eposta-dogrula', element: <VerifyEmailPage /> },
+      { path: '/auth/geri', element: <AuthCallbackPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: '/profil', element: <ProfilePage /> },
+          { path: '/profil/olustur', element: <OnboardingPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
