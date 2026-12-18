@@ -1,0 +1,14 @@
+---
+description: Güvenlik ve Supabase kuralları (veritabanı, RPC, Storage, Auth, anahtarlar)
+globs: supabase/**,src/services/**,src/lib/**,.env.example
+alwaysApply: false
+---
+- İstemcide yalnızca `sb_publishable_...` anahtarı kullan. `sb_secret_...` (ve eski `service_role`) istemciye, `VITE_` değişkenine, Git'e veya loga girmez.
+- Her yeni tabloda aynı migration içinde: `enable row level security`, en az ayrıcalıklı politikalar ve açık `GRANT`. Toplu `grant all` kullanma.
+- Kimliği `auth.uid()` ile doğrula; istemciden gelen kullanıcı ID'sine ve istemci saatine güvenme.
+- Jeton, ödül, kilit ve durum geçişleri yalnızca atomik ve idempotent RPC ile yazılır.
+- SECURITY DEFINER: `set search_path = ''`, schema-qualified nesneler, `revoke execute ... from public, anon`, yalnızca gereken role `grant execute`.
+- View kullanırken `security_invoker = true` değerlendir; RLS'yi dolanan view bırakma.
+- Storage: dosya yolu sahibin kimliğiyle başlar; tür, boyut ve sahiplik politika ve sunucu tarafında denetlenir.
+- Hata mesajı ve loglarda sır, SQL ayrıntısı, kupon kodu veya hassas koordinat bulunmaz.
+- Demo varış atlatması sunucu ayarıyla kontrol edilir; üretimde kapalıdır.
