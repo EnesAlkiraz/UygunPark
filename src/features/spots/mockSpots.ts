@@ -111,9 +111,7 @@ export function demoPhotoCountForTests(): number {
   return blobs.size
 }
 
-export function demoRewardCountForTests(): number {
-  return 0
-}
+export { demoRewardCountForTests } from '@/features/rewards/mockRewards'
 
 export async function shareDemoSpot(input: ShareDraft, now = Date.now()): Promise<SharedSpot> {
   hydrate()

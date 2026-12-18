@@ -22,3 +22,7 @@
 -- DENY demo_arrival_bypass boolean not null default false | varis atlatmasi kapali baslar
 -- ALLOW using gist (geog) | konum GiST indeksi
 -- DENY spot-photos | ozel fotograf yalnizca sahip klasoru
+-- ALLOW award_arrival_rewards | varis odulu fonksiyonu
+-- ALLOW refund_redemption | iade RPC
+-- ALLOW admin_restock_reward | yonetici stok RPC
+-- DENY reward_coupons_reject_client_write | kupon kodu istemci yazamaz

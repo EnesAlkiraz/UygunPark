@@ -21,6 +21,9 @@ export function AppShell() {
               <Link className="min-h-11 content-center text-accent underline" to="/paylas">
                 Paylaş
               </Link>
+              <Link className="min-h-11 content-center text-accent underline" to="/oduller">
+                Ödüller
+              </Link>
               <Link className="min-h-11 min-w-11 content-center text-accent underline" to="/profil">
                 Profil
               </Link>

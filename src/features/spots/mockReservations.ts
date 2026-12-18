@@ -1,3 +1,4 @@
+import { awardDemoArrivalRewards } from '@/features/rewards/mockRewards'
 import { arrivalAccuracyIssue, arrivalDistanceIssue } from '@/features/spots/arrivalRules'
 import { findDemoSpot, setDemoSpotStatus } from '@/features/spots/mockSpots'
 
@@ -208,6 +209,7 @@ export async function confirmDemoArrival(
     const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, row.lat, row.lng, false)
     if (distanceIssue) throw new Error(distanceIssue)
   }
+  awardDemoArrivalRewards(userId, row.spotId, reservationId, now)
   reservations = reservations.map((item) =>
     item.id === reservationId ? { ...item, status: 'arrived' } : item,
   )
