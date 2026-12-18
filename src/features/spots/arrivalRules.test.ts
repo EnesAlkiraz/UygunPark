@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import {
+  arrivalAccuracyIssue,
+  arrivalDistanceIssue,
+  haversineDistanceM,
+} from '@/features/spots/arrivalRules'
+
+describe('varış kuralları', () => {
+  it('30 m içinde kabul eder, dışında reddeder', () => {
+    const spotLat = 41.01
+    const spotLng = 28.97
+    const nearLat = spotLat + 0.0001
+    expect(haversineDistanceM(spotLat, spotLng, nearLat, spotLng)).toBeLessThan(30)
+    expect(arrivalDistanceIssue(nearLat, spotLng, spotLat, spotLng, false)).toBeNull()
+    const farLat = spotLat + 0.01
+    expect(arrivalDistanceIssue(farLat, spotLng, spotLat, spotLng, false)).toMatch(/uzaktasınız/)
+  })
+
+  it('GPS doğruluğu 50 m sınırını uygular', () => {
+    expect(arrivalAccuracyIssue(40)).toBeNull()
+    expect(arrivalAccuracyIssue(51)).toMatch(/doğruluğu/)
+  })
+
+  it('bypass mesafe kontrolünü kapatır', () => {
+    expect(arrivalDistanceIssue(0, 0, 41, 29, true)).toBeNull()
+  })
+})

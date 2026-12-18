@@ -7,7 +7,7 @@ import type { FillEta } from '@/features/spots/constants'
 export type SharedSpot = {
   id: string
   ownerId: string
-  status: 'open' | 'closed'
+  status: 'open' | 'locked' | 'closed'
   lat: number
   lng: number
   accuracyM: number
@@ -197,6 +197,20 @@ export function listDemoSpotsForSearch(): SharedSpot[] {
   return spots.filter((spot) => spot.status === 'open')
 }
 
+export function findDemoSpot(spotId: string): SharedSpot | undefined {
+  hydrate()
+  return spots.find((spot) => spot.id === spotId)
+}
+
+export function setDemoSpotStatus(
+  spotId: string,
+  status: SharedSpot['status'],
+): void {
+  hydrate()
+  spots = spots.map((item) => (item.id === spotId ? { ...item, status } : item))
+  persist()
+}
+
 const DEMO_PHOTO_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEA8QEA8QDw8QDw8PDw8PDw8QFREWFhURFxUYHSggGBolGxUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGxAQGy0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAEBQb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGwP//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z'
 
@@ -271,7 +285,12 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
   persist()
 }
 
-export async function reportDemoSpot(userId: string, spotId: string, idempotencyKey: string): Promise<{ ok: true }> {
+export async function reportDemoSpot(
+  userId: string,
+  spotId: string,
+  idempotencyKey: string,
+  kind: 'invalid' | 'gone' | 'still_there' = 'invalid',
+): Promise<{ ok: true }> {
   hydrate()
   const spot = spots.find((item) => item.id === spotId)
   if (!spot) throw new Error('İlan bulunamadı.')
@@ -280,9 +299,13 @@ export async function reportDemoSpot(userId: string, spotId: string, idempotency
   if (!reports.some((item) => item.spotId === spotId && item.reporterId === userId)) {
     reports = [...reports, { spotId, reporterId: userId, idempotencyKey }]
   }
-  const distinct = new Set(reports.filter((item) => item.spotId === spotId).map((item) => item.reporterId))
-  if (distinct.size >= 2 && spot.status === 'open') {
-    spots = spots.map((item) => (item.id === spotId ? { ...item, status: 'closed' } : item))
+  if (kind === 'invalid') {
+    const distinct = new Set(
+      reports.filter((item) => item.spotId === spotId).map((item) => item.reporterId),
+    )
+    if (distinct.size >= 2 && (spot.status === 'open' || spot.status === 'locked')) {
+      spots = spots.map((item) => (item.id === spotId ? { ...item, status: 'closed' } : item))
+    }
   }
   persist()
   return { ok: true }

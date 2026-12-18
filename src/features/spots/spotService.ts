@@ -102,10 +102,10 @@ export async function cancelSpot(userId: string, spotId: string, path: string): 
   if (ownedPhoto(userId, path)) await supabase.storage.from('spot-photos').remove([path])
 }
 
-export async function reportSpot(userId: string, spotId: string): Promise<void> {
+export async function reportInvalidSpot(userId: string, spotId: string): Promise<void> {
   const idempotencyKey = crypto.randomUUID()
   if (isDemoMode()) {
-    await reportDemoSpot(userId, spotId, idempotencyKey)
+    await reportDemoSpot(userId, spotId, idempotencyKey, 'invalid')
     return
   }
   const supabase = getSupabaseClient()
@@ -116,4 +116,8 @@ export async function reportSpot(userId: string, spotId: string): Promise<void> 
     p_kind: 'invalid',
   })
   if (error) throw new Error(error.message)
+}
+
+export async function reportSpot(userId: string, spotId: string): Promise<void> {
+  await reportInvalidSpot(userId, spotId)
 }

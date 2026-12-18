@@ -1,0 +1,217 @@
+import { arrivalAccuracyIssue, arrivalDistanceIssue } from '@/features/spots/arrivalRules'
+import { findDemoSpot, setDemoSpotStatus } from '@/features/spots/mockSpots'
+
+const LOCK_MS = 10 * 60_000
+const RESERVATIONS_KEY = 'uygunpark.demo.reservations'
+const IDEM_KEY = 'uygunpark.demo.reservationIdem'
+
+export type DemoReservation = {
+  id: string
+  userId: string
+  spotId: string
+  lat: number
+  lng: number
+  status: 'active' | 'arrived' | 'cancelled' | 'expired'
+  expiresAt: string
+  createdAt: string
+  idempotencyKey: string
+}
+
+type IdemRow = { action: string; key: string; response: unknown }
+
+let hydrated = false
+let reservations: DemoReservation[] = []
+let idem: IdemRow[] = []
+
+function storage(): Storage | null {
+  if (typeof localStorage === 'undefined') return null
+  return localStorage
+}
+
+function hydrate(): void {
+  if (hydrated) return
+  hydrated = true
+  const store = storage()
+  if (!store) return
+  try {
+    const rawRes = store.getItem(RESERVATIONS_KEY)
+    const rawIdem = store.getItem(IDEM_KEY)
+    if (rawRes) reservations = JSON.parse(rawRes) as DemoReservation[]
+    if (rawIdem) idem = JSON.parse(rawIdem) as IdemRow[]
+  } catch {
+    reservations = []
+    idem = []
+  }
+}
+
+function persist(): void {
+  const store = storage()
+  if (!store) return
+  store.setItem(RESERVATIONS_KEY, JSON.stringify(reservations))
+  store.setItem(IDEM_KEY, JSON.stringify(idem))
+}
+
+function replay(action: string, key: string): DemoReservation | null {
+  const hit = idem.find((row) => row.action === action && row.key === key)
+  return (hit?.response as DemoReservation | undefined) ?? null
+}
+
+function remember(action: string, key: string, response: DemoReservation): void {
+  if (!idem.some((row) => row.action === action && row.key === key)) {
+    idem = [...idem, { action, key, response }]
+  }
+}
+
+export function resetDemoReservationsForTests(): void {
+  reservations = []
+  idem = []
+  hydrated = true
+  storage()?.removeItem(RESERVATIONS_KEY)
+  storage()?.removeItem(IDEM_KEY)
+}
+
+function sweepDue(now: number): void {
+  reservations = reservations.map((row) => {
+    if (row.status === 'active' && Date.parse(row.expiresAt) <= now) {
+      setDemoSpotStatus(row.spotId, 'open')
+      return { ...row, status: 'expired' }
+    }
+    return row
+  })
+}
+
+function activeForUser(userId: string, now: number): DemoReservation | null {
+  sweepDue(now)
+  return (
+    reservations.find(
+      (row) => row.userId === userId && row.status === 'active' && Date.parse(row.expiresAt) > now,
+    ) ?? null
+  )
+}
+
+export function getDemoActiveReservation(userId: string, now = Date.now()): DemoReservation | null {
+  hydrate()
+  return activeForUser(userId, now)
+}
+
+export async function startDemoDeparture(
+  userId: string,
+  spotId: string,
+  idempotencyKey: string,
+  now = Date.now(),
+): Promise<DemoReservation> {
+  hydrate()
+  const cached = replay('start_departure', idempotencyKey)
+  if (cached) return cached
+
+  sweepDue(now)
+  const spot = findDemoSpot(spotId)
+  if (!spot || spot.status === 'closed') throw new Error('İlan kilitlenemedi.')
+  if (spot.status === 'locked') {
+    throw new Error('İlan başka bir kullanıcıya kilitli.')
+  }
+  if (spot.status !== 'open') throw new Error('İlan kilitlenemedi.')
+  if (spot.ownerId === userId) throw new Error('Kendi ilanınızı kilitleyemezsiniz.')
+
+  if (activeForUser(userId, now)) throw new Error('Zaten aktif bir yolculuğunuz var.')
+
+  if (
+    reservations.some(
+      (row) =>
+        row.spotId === spotId &&
+        row.status === 'active' &&
+        Date.parse(row.expiresAt) > now,
+    )
+  ) {
+    throw new Error('İlan başka bir kullanıcıya kilitli.')
+  }
+
+  const expiresAt = new Date(now + LOCK_MS).toISOString()
+  const row: DemoReservation = {
+    id: crypto.randomUUID(),
+    userId,
+    spotId,
+    lat: spot.lat,
+    lng: spot.lng,
+    status: 'active',
+    expiresAt,
+    createdAt: new Date(now).toISOString(),
+    idempotencyKey,
+  }
+  reservations = [...reservations, row]
+  setDemoSpotStatus(spotId, 'locked')
+  remember('start_departure', idempotencyKey, row)
+  persist()
+  return row
+}
+
+export async function cancelDemoReservation(
+  userId: string,
+  reservationId: string,
+  idempotencyKey: string,
+  now = Date.now(),
+): Promise<void> {
+  hydrate()
+  sweepDue(now)
+  const row = reservations.find((item) => item.id === reservationId && item.userId === userId)
+  if (!row) throw new Error('Rezervasyon bulunamadı.')
+  if (row.status === 'cancelled') return
+  if (row.status !== 'active' || Date.parse(row.expiresAt) <= now) {
+    throw new Error('Kilit süresi dolmuş veya geçersiz.')
+  }
+  reservations = reservations.map((item) =>
+    item.id === reservationId ? { ...item, status: 'cancelled' } : item,
+  )
+  setDemoSpotStatus(row.spotId, 'open')
+  persist()
+  remember('cancel_reservation', idempotencyKey, row)
+}
+
+export async function markDemoSpotGone(
+  userId: string,
+  reservationId: string,
+  idempotencyKey: string,
+  now = Date.now(),
+): Promise<void> {
+  hydrate()
+  sweepDue(now)
+  const row = reservations.find((item) => item.id === reservationId && item.userId === userId)
+  if (!row || row.status !== 'active' || Date.parse(row.expiresAt) <= now) {
+    throw new Error('Geçerli kilit yok.')
+  }
+  reservations = reservations.map((item) =>
+    item.id === reservationId ? { ...item, status: 'cancelled' } : item,
+  )
+  setDemoSpotStatus(row.spotId, 'closed')
+  persist()
+  remember('mark_spot_gone', idempotencyKey, row)
+}
+
+export async function confirmDemoArrival(
+  userId: string,
+  reservationId: string,
+  idempotencyKey: string,
+  input: { lat: number; lng: number; accuracyM: number; bypass: boolean },
+  now = Date.now(),
+): Promise<void> {
+  hydrate()
+  sweepDue(now)
+  const row = reservations.find((item) => item.id === reservationId && item.userId === userId)
+  if (!row) throw new Error('Rezervasyon bulunamadı.')
+  if (row.status === 'arrived') return
+  if (row.status !== 'active' || Date.parse(row.expiresAt) <= now) {
+    throw new Error('Kilit süresi dolmuş.')
+  }
+  if (!input.bypass) {
+    const accuracyIssue = arrivalAccuracyIssue(input.accuracyM)
+    if (accuracyIssue) throw new Error(accuracyIssue)
+    const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, row.lat, row.lng, false)
+    if (distanceIssue) throw new Error(distanceIssue)
+  }
+  reservations = reservations.map((item) =>
+    item.id === reservationId ? { ...item, status: 'arrived' } : item,
+  )
+  setDemoSpotStatus(row.spotId, 'closed')
+  persist()
+  remember('confirm_arrival', idempotencyKey, row)
+}

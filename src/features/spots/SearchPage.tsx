@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { buttonClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
 import { FormNotice } from '@/components/FormNotice'
 import {
   DB_VEHICLE_CLASSES,
@@ -19,7 +19,18 @@ import {
   type MapBounds,
   type RankedSpot,
 } from '@/features/spots/searchLogic'
-import { cancelSpot, reportSpot } from '@/features/spots/spotService'
+import { demoArrivalBypassAllowed } from '@/features/spots/arrivalRules'
+import { directionsUrl, MAP_APP_LABELS, MAP_APP_OPTIONS, readMapApp, saveMapApp, type MapApp } from '@/features/spots/mapNavigation'
+import {
+  cancelReservation,
+  confirmArrival,
+  fetchActiveReservation,
+  lockRemainingMs,
+  markSpotGone,
+  startDeparture,
+  type ActiveReservation,
+} from '@/features/spots/reservationService'
+import { cancelSpot, reportInvalidSpot } from '@/features/spots/spotService'
 import { searchSpots } from '@/features/spots/searchService'
 import { toDbVehicle } from '@/features/profile/vehicle'
 import { useAuth } from '@/hooks/useAuth'
@@ -47,6 +58,9 @@ export function SearchPage() {
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [mapBroken, setMapBroken] = useState(false)
   const [locNote, setLocNote] = useState('Konum arama anında kullanılır; saklanmaz.')
+  const [trip, setTrip] = useState<ActiveReservation | null>(null)
+  const [mapApp, setMapApp] = useState<MapApp>(() => readMapApp())
+  const [tripSecondsLeft, setTripSecondsLeft] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const debounceRef = useRef<number | null>(null)
 
@@ -112,6 +126,22 @@ export function SearchPage() {
     return () => window.clearInterval(id)
   }, [runSearch])
 
+  useEffect(() => {
+    if (!session) return
+    void fetchActiveReservation(session.user.id).then((next) => {
+      setTrip(next)
+      setTripSecondsLeft(next ? Math.ceil(lockRemainingMs(next.expiresAt) / 1000) : null)
+    })
+  }, [session])
+
+  useEffect(() => {
+    if (!trip) return
+    const id = window.setInterval(() => {
+      setTripSecondsLeft(Math.ceil(lockRemainingMs(trip.expiresAt) / 1000))
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [trip])
+
   const applyMyLocation = useCallback(async () => {
     setLocNote('Konum alınıyor…')
     try {
@@ -145,7 +175,7 @@ export function SearchPage() {
       if (!session) return
       setStatus(loadingStatus)
       try {
-        await reportSpot(session.user.id, spot.id)
+        await reportInvalidSpot(session.user.id, spot.id)
         scheduleSearch(0)
         setStatus(idleStatus)
       } catch (error) {
@@ -155,7 +185,76 @@ export function SearchPage() {
     [scheduleSearch, session],
   )
 
+  const onStartTrip = useCallback(
+    async (spot: RankedSpot) => {
+      if (!session || spot.ownerId === session.user.id) return
+      setStatus(loadingStatus)
+      try {
+        const active = await startDeparture(session.user.id, {
+          id: spot.id,
+          lat: spot.lat,
+          lng: spot.lng,
+        })
+        setTrip(active)
+        setTripSecondsLeft(Math.ceil(lockRemainingMs(active.expiresAt) / 1000))
+        setSelectedId(null)
+        scheduleSearch(0)
+        setStatus(idleStatus)
+      } catch (error) {
+        setStatus(errorStatus(error instanceof Error ? error.message : 'Yola çıkılamadı.'))
+      }
+    },
+    [scheduleSearch, session],
+  )
+
+  const onCancelTrip = useCallback(async () => {
+    if (!session || !trip) return
+    setStatus(loadingStatus)
+    try {
+      await cancelReservation(session.user.id, trip.id)
+      setTrip(null)
+      setTripSecondsLeft(null)
+      scheduleSearch(0)
+      setStatus(idleStatus)
+    } catch (error) {
+      setStatus(errorStatus(error instanceof Error ? error.message : 'İptal edilemedi.'))
+    }
+  }, [scheduleSearch, session, trip])
+
+  const onConfirmArrival = useCallback(
+    async (bypass = false) => {
+      if (!session || !trip) return
+      setStatus(loadingStatus)
+      try {
+        await confirmArrival(session.user.id, trip, bypass ? { bypass: true } : undefined)
+        setTrip(null)
+        setTripSecondsLeft(null)
+        scheduleSearch(0)
+        setStatus(idleStatus)
+      } catch (error) {
+        setStatus(errorStatus(error instanceof Error ? error.message : 'Varış kaydedilemedi.'))
+      }
+    },
+    [scheduleSearch, session, trip],
+  )
+
+  const onMarkGone = useCallback(async () => {
+    if (!session || !trip) return
+    setStatus(loadingStatus)
+    try {
+      await markSpotGone(session.user.id, trip.id)
+      setTrip(null)
+      setTripSecondsLeft(null)
+      scheduleSearch(0)
+      setStatus(idleStatus)
+    } catch (error) {
+      setStatus(errorStatus(error instanceof Error ? error.message : 'İşlem başarısız.'))
+    }
+  }, [scheduleSearch, session, trip])
+
   if (!session) return null
+
+  const tripExpired = Boolean(trip && tripSecondsLeft !== null && tripSecondsLeft <= 0)
 
   return (
     <Screen title="Harita">
@@ -189,6 +288,97 @@ export function SearchPage() {
         </p>
       ) : null}
       {status.kind === 'error' ? <FormNotice status={status} /> : null}
+
+      {trip ? (
+        <article className="flex flex-col gap-2 rounded-md border border-accent/40 bg-surface p-3">
+          <p className="text-sm font-medium">Yola çıktınız</p>
+          <p className="text-xs text-muted">
+            Yer garanti değildir. Kilit:{' '}
+            {tripExpired
+              ? 'süresi doldu'
+              : tripSecondsLeft === null
+                ? 'hesaplanıyor…'
+                : `${tripSecondsLeft} sn kaldı`}
+            .
+          </p>
+          <label className="flex flex-col gap-1 text-sm">
+            Yol tarifi uygulaması
+            <select
+              className={fieldClass}
+              value={mapApp}
+              onChange={(event) => {
+                const next = event.target.value as MapApp
+                setMapApp(next)
+                saveMapApp(next)
+              }}
+            >
+              {MAP_APP_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                  {MAP_APP_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <a
+            className={`${secondaryButtonClass} text-center`}
+            href={directionsUrl(mapApp, trip.lat, trip.lng)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Yol tarifi aç
+          </a>
+          <button
+            className={buttonClass}
+            type="button"
+            disabled={status.kind === 'loading' || tripExpired}
+            onClick={() => void onConfirmArrival(false)}
+          >
+            Park ettim
+          </button>
+          {demoArrivalBypassAllowed() ? (
+            <button
+              className={secondaryButtonClass}
+              type="button"
+              disabled={status.kind === 'loading' || tripExpired}
+              onClick={() => void onConfirmArrival(true)}
+            >
+              Demo: varışı atla (yalnızca geliştirme)
+            </button>
+          ) : null}
+          <button
+            className={secondaryButtonClass}
+            type="button"
+            disabled={status.kind === 'loading' || tripExpired}
+            onClick={() => void onMarkGone()}
+          >
+            Yer dolmuş
+          </button>
+          <button
+            className={dangerButtonClass}
+            type="button"
+            disabled={status.kind === 'loading' || tripExpired}
+            onClick={() => void onCancelTrip()}
+          >
+            Yolculuğu iptal et
+          </button>
+          {tripExpired ? (
+            <button
+              className={secondaryButtonClass}
+              type="button"
+              onClick={() => {
+                void fetchActiveReservation(session.user.id).then((next) => {
+                  setTrip(next)
+                  setTripSecondsLeft(
+                    next ? Math.ceil(lockRemainingMs(next.expiresAt) / 1000) : null,
+                  )
+                })
+              }}
+            >
+              Durumu yenile
+            </button>
+          ) : null}
+        </article>
+      ) : null}
 
       {!mapBroken ? (
         <SpotMap
@@ -268,10 +458,15 @@ export function SearchPage() {
               <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
                 İlanı iptal et
               </button>
-            ) : (
-              <button className={secondaryButtonClass} type="button" onClick={() => void onReport(selected)}>
-                Bildir
-              </button>
+            ) : trip ? null : (
+              <>
+                <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
+                  Yola çık
+                </button>
+                <button className={secondaryButtonClass} type="button" onClick={() => void onReport(selected)}>
+                  Yanlış / boş değil
+                </button>
+              </>
             )}
           </div>
         </article>
