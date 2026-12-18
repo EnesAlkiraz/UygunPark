@@ -1,3 +1,5 @@
+import { DEMO_ADMIN_EMAIL, DEMO_ADMIN_ID } from '@/features/admin/constants'
+import { registerDemoUserCreated } from '@/features/admin/demoUserState'
 import { CONSENT_VERSIONS } from '@/features/auth/constants'
 import {
   DEFAULT_DOOR_CLEARANCE,
@@ -150,8 +152,37 @@ export async function mockRefreshSession(): Promise<AuthSession | null> {
   return next
 }
 
+async function ensureDemoAdminAccount(): Promise<void> {
+  hydrate()
+  if (users.some((item) => item.email === DEMO_ADMIN_EMAIL)) return
+  users = [
+    ...users,
+    {
+      id: DEMO_ADMIN_ID,
+      email: DEMO_ADMIN_EMAIL,
+      passwordHash: await hashPassword('12345678'),
+      emailVerified: true,
+      displayName: 'Yönetici',
+      declaredAdult: true,
+      vehicleClass: 'binek',
+      doorClearance: DEFAULT_DOOR_CLEARANCE,
+      deletionRequested: false,
+      consents: [
+        { documentKey: 'aydinlatma', documentVersion: CONSENT_VERSIONS.aydinlatma },
+        { documentKey: 'kullanim', documentVersion: CONSENT_VERSIONS.kullanim },
+      ],
+      resetToken: null,
+    },
+  ]
+  registerDemoUserCreated(DEMO_ADMIN_ID, new Date().toISOString())
+  persist()
+}
+
 export async function mockSignIn(email: string, password: string): Promise<AuthSession> {
   hydrate()
+  if (email.toLowerCase() === DEMO_ADMIN_EMAIL) {
+    await ensureDemoAdminAccount()
+  }
   const user = users.find((item) => item.email === email)
   if (!user || user.passwordHash !== (await hashPassword(password))) {
     throw new Error('invalid login')
@@ -195,6 +226,7 @@ export async function mockSignUp(input: {
     resetToken: null,
   }
   users = [...users, user]
+  registerDemoUserCreated(user.id, new Date().toISOString())
   persist()
   return { session: null, needsEmailVerification: true }
 }

@@ -52,7 +52,11 @@ export function LoginPage() {
 
   return (
     <Screen title="Giriş">
-      {demo ? <p className="text-sm text-muted">Supabase yok; hesaplar bu tarayıcıda tutulur.</p> : null}
+      {demo ? (
+        <p className="text-sm text-muted">
+          Supabase yok; hesaplar bu tarayıcıda tutulur. Demo yönetici: admin@uygunpark.demo / 12345678
+        </p>
+      ) : null}
       <form className="flex flex-col gap-3" onSubmit={(event) => void onSubmit(event)} noValidate>
         <label className="flex flex-col gap-1 text-sm">
           E-posta

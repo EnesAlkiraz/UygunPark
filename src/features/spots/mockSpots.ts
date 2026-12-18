@@ -1,3 +1,4 @@
+import { assertDemoUserActive } from '@/features/admin/demoUserState'
 import { DEFAULT_PIN, SIGNED_URL_SECONDS } from '@/features/spots/constants'
 import { encodedPhotoIssue } from '@/features/spots/photo'
 import { publishBlock, shareFieldsSchema } from '@/features/spots/rules'
@@ -115,6 +116,7 @@ export { demoRewardCountForTests } from '@/features/rewards/mockRewards'
 
 export async function shareDemoSpot(input: ShareDraft, now = Date.now()): Promise<SharedSpot> {
   hydrate()
+  assertDemoUserActive(input.userId)
   const parsed = shareFieldsSchema.safeParse(input)
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Formu kontrol edin.')
 
@@ -307,4 +309,44 @@ export async function reportDemoSpot(
   }
   persist()
   return { ok: true }
+}
+
+export function listDemoReportQueueRows(): {
+  spotId: string
+  ownerId: string
+  status: string
+  reportCount: number
+}[] {
+  hydrate()
+  const bySpot = new Map<string, Set<string>>()
+  for (const row of reports) {
+    const set = bySpot.get(row.spotId) ?? new Set<string>()
+    set.add(row.reporterId)
+    bySpot.set(row.spotId, set)
+  }
+  const out: {
+    spotId: string
+    ownerId: string
+    status: string
+    reportCount: number
+  }[] = []
+  for (const [spotId, reporters] of bySpot) {
+    const spot = spots.find((item) => item.id === spotId)
+    if (!spot || spot.status === 'closed') continue
+    out.push({
+      spotId,
+      ownerId: spot.ownerId,
+      status: spot.status,
+      reportCount: reporters.size,
+    })
+  }
+  return out.sort((a, b) => b.reportCount - a.reportCount)
+}
+
+export function adminCloseDemoSpotById(spotId: string): void {
+  hydrate()
+  const spot = spots.find((item) => item.id === spotId)
+  if (!spot || spot.status === 'closed') throw new Error('işlem reddedildi')
+  spots = spots.map((item) => (item.id === spotId ? { ...item, status: 'closed' } : item))
+  persist()
 }

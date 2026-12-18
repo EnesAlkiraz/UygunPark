@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { submitSupportRequest } from '@/features/admin/supportService'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { deleteAccountSchema } from '@/features/auth/schemas'
 import { ProfileForm } from '@/features/profile/ProfileForm'
@@ -16,6 +17,9 @@ export function ProfilePage() {
   const [deleteStatus, setDeleteStatus] = useState<FormStatus>(idleStatus)
   const [deleteError, setDeleteError] = useState('')
   const [signOutStatus, setSignOutStatus] = useState<FormStatus>(idleStatus)
+  const [supportSubject, setSupportSubject] = useState('')
+  const [supportBody, setSupportBody] = useState('')
+  const [supportStatus, setSupportStatus] = useState<FormStatus>(idleStatus)
 
   if (profile && !isProfileComplete(profile)) {
     return <Navigate to="/profil/olustur" replace />
@@ -60,6 +64,38 @@ export function ProfilePage() {
         Oturumu kapat
       </button>
       <FormNotice status={signOutStatus} />
+      <section className="flex flex-col gap-3 rounded-md border border-muted/25 bg-surface p-4">
+        <h2 className="text-lg font-medium">İtiraz / destek</h2>
+        <p className="text-sm text-muted">Kayıt uygulama içinde tutulur; yanıt e-posta ile değil destek kanalından.</p>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!session?.user.id) return
+            setSupportStatus(loadingStatus)
+            void submitSupportRequest(session.user.id, supportSubject.trim(), supportBody.trim())
+              .then(() => {
+                setSupportSubject('')
+                setSupportBody('')
+                setSupportStatus(successStatus('Talebiniz kaydedildi.'))
+              })
+              .catch((error) => setSupportStatus(errorStatus(toUserMessage(error))))
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">
+            Konu
+            <input className={fieldClass} value={supportSubject} onChange={(event) => setSupportSubject(event.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Açıklama
+            <textarea className={`${fieldClass} min-h-24`} value={supportBody} onChange={(event) => setSupportBody(event.target.value)} />
+          </label>
+          <FormNotice status={supportStatus} />
+          <button className={secondaryButtonClass} type="submit" disabled={supportStatus.kind === 'loading'}>
+            Gönder
+          </button>
+        </form>
+      </section>
       <section className="flex flex-col gap-3 rounded-md border border-danger/30 bg-surface p-4">
         <h2 className="text-lg font-medium text-danger">Hesabı sil</h2>
         <p className="text-sm text-muted">

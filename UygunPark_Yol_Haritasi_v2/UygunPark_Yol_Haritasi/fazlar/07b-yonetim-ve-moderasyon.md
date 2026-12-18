@@ -1,15 +1,15 @@
 # Faz 7b — Yönetim, moderasyon ve bildirim
 
 ## TODO
-- [ ] Yönetici rolünü sunucuda tut (kullanıcının değiştirebildiği metadata'ya güvenme); yönetici hesaplarında MFA zorunlu olsun.
-- [ ] Basit yönetim ekranı: rapor kuyruğu, ilan kaldırma, kullanıcı askıya alma, kupon stoğu.
-- [ ] Yönetici işlemleri için değiştirilemez audit kaydı.
-- [ ] Askıya alınan kullanıcı ilan, kilit ve ödül işlemi yapamasın (RPC seviyesinde).
-- [ ] Kötüye kullanım sinyalleri: imkânsız hız, hep aynı kullanıcılar, çok sayıda yeni hesap.
-- [ ] Haksız ödülü ters kayıtla düzelt (ledger silinmez). Eksi bakiye kuralını belirle.
-- [ ] Kullanıcı için itiraz ve destek kanalı.
-- [ ] Bildirim ihtiyacını değerlendir; ilk sürümde uygulama içi yeterli. Web push eklenirse izni açık eylemle iste.
+- [x] Yönetici rolünü sunucuda tut (`user_roles` / `is_app_admin`); MFA N/A — yerel/demo (tasarımda zorunlu).
+- [x] `/yonetim`: rapor kuyruğu, ilan kaldırma, askıya alma, kupon stoğu.
+- [x] Yönetici işlemleri `audit_log` (append-only).
+- [x] Askıya alınan: ilan, kilit, ödül engeli (RPC + demo).
+- [x] Kötüye kullanım sinyalleri listesi (tekrar çift, yeni hesap eşiği).
+- [x] Haksız ödül ters kayıt; eksi bakiye: harcama `balance >= maliyet` ile kilitlenir.
+- [x] İtiraz/destek formu (uygulama içi kayıt).
+- [x] Uygulama içi uyarı bandı; Web push N/A.
 
 ## Kabul kriterleri
-- [ ] Yetkisiz kullanıcı yönetim işlevlerine RPC üzerinden de erişemiyor.
-- [ ] Her yönetici işlemi kayıt altında.
+- [x] Yetkisiz kullanıcı yönetim RPC ve `/yonetim` ekranına erişemez.
+- [x] Her yönetici işlemi kayıt altında (demo: yerel audit).

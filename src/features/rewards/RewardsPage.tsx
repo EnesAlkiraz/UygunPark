@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { demoIsAdmin } from '@/features/rewards/mockRewards'
 import {
-  adminRestockReward,
   fetchLedger,
   fetchRewardCatalog,
   fetchTokenBalance,
@@ -10,23 +8,20 @@ import {
   type RewardCatalogItem,
 } from '@/features/rewards/rewardService'
 import { FormNotice } from '@/components/FormNotice'
-import { buttonClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { Screen, secondaryButtonClass } from '@/components/Screen'
 import { useAuth } from '@/hooks/useAuth'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import { toUserMessage } from '@/lib/userMessage'
 
 export function RewardsPage() {
-  const { session, demo } = useAuth()
+  const { session } = useAuth()
   const userId = session?.user.id ?? ''
-  const email = session?.user.email
 
   const [balance, setBalance] = useState<number | null>(null)
   const [catalog, setCatalog] = useState<RewardCatalogItem[]>([])
   const [ledger, setLedger] = useState<LedgerItem[]>([])
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [couponCode, setCouponCode] = useState<string | null>(null)
-  const [restockAmount, setRestockAmount] = useState('1')
-  const [pickReward, setPickReward] = useState('')
 
   async function reload(): Promise<void> {
     if (!userId) return
@@ -38,7 +33,6 @@ export function RewardsPage() {
     setBalance(nextBalance)
     setCatalog(nextCatalog)
     setLedger(nextLedger)
-    if (!pickReward && nextCatalog[0]) setPickReward(nextCatalog[0].id)
   }
 
   useEffect(() => {
@@ -48,7 +42,6 @@ export function RewardsPage() {
         setBalance(nextBalance)
         setCatalog(nextCatalog)
         setLedger(nextLedger)
-        setPickReward((current) => current || nextCatalog[0]?.id || '')
       })
       .catch(() => setStatus(errorStatus('Veri yüklenemedi.')))
   }, [userId])
@@ -65,21 +58,6 @@ export function RewardsPage() {
       setStatus(errorStatus(toUserMessage(error)))
     }
   }
-
-  async function onRestock(): Promise<void> {
-    const amount = Number.parseInt(restockAmount, 10)
-    if (!pickReward || !Number.isFinite(amount)) return
-    setStatus(loadingStatus)
-    try {
-      await adminRestockReward(email, pickReward, amount)
-      await reload()
-      setStatus(successStatus('Stok eklendi.'))
-    } catch (error) {
-      setStatus(errorStatus(toUserMessage(error)))
-    }
-  }
-
-  const isAdmin = demo ? demoIsAdmin(email) : false
 
   return (
     <Screen title="Jeton ve ödüller">
@@ -149,38 +127,6 @@ export function RewardsPage() {
         )}
       </section>
 
-      {isAdmin ? (
-        <section className="flex flex-col gap-2 border-t border-muted/20 pt-4">
-          <h2 className="text-lg font-medium">Demo yönetici stok</h2>
-          <p className="text-xs text-muted">Hesap: {email}</p>
-          <label className="text-sm">
-            Ödül
-            <select
-              className="mt-1 min-h-11 w-full rounded-md border border-muted/30 bg-surface px-3"
-              value={pickReward}
-              onChange={(event) => setPickReward(event.target.value)}
-            >
-              {catalog.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            Adet
-            <input
-              className="mt-1 min-h-11 w-full rounded-md border border-muted/30 bg-surface px-3"
-              inputMode="numeric"
-              value={restockAmount}
-              onChange={(event) => setRestockAmount(event.target.value)}
-            />
-          </label>
-          <button className={buttonClass} type="button" onClick={() => void onRestock()}>
-            Stok ekle
-          </button>
-        </section>
-      ) : null}
     </Screen>
   )
 }

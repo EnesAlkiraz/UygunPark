@@ -26,3 +26,8 @@
 -- ALLOW refund_redemption | iade RPC
 -- ALLOW admin_restock_reward | yonetici stok RPC
 -- DENY reward_coupons_reject_client_write | kupon kodu istemci yazamaz
+-- ALLOW admin_get_moderation_dashboard | yonetici panosu RPC
+-- DENY admin_suspend_user | yetkisiz askiya alma
+-- ALLOW require_active_user | askiya alinan islem yapamaz
+-- ALLOW admin_reverse_ledger | haksiz odul ters kayit
+-- ALLOW submit_support_request | destek kaydi RPC

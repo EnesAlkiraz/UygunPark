@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/app/NotFoundPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
+import { RequireAdmin } from '@/features/admin/RequireAdmin'
 
 const LoginPage = lazy(async () => ({ default: (await import('@/features/auth/LoginPage')).LoginPage }))
 const RegisterPage = lazy(async () => ({ default: (await import('@/features/auth/RegisterPage')).RegisterPage }))
@@ -27,6 +28,9 @@ const SharePage = lazy(async () => ({ default: (await import('@/features/spots/S
 const SearchPage = lazy(async () => ({ default: (await import('@/features/spots/SearchPage')).SearchPage }))
 const RewardsPage = lazy(async () => ({
   default: (await import('@/features/rewards/RewardsPage')).RewardsPage,
+}))
+const AdminPage = lazy(async () => ({
+  default: (await import('@/features/admin/AdminPage')).AdminPage,
 }))
 
 function Pending() {
@@ -60,6 +64,10 @@ const router = createBrowserRouter([
           { path: '/harita', element: <SearchPage /> },
           { path: '/paylas', element: <SharePage /> },
           { path: '/oduller', element: <RewardsPage /> },
+          {
+            element: <RequireAdmin />,
+            children: [{ path: '/yonetim', element: <AdminPage /> }],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

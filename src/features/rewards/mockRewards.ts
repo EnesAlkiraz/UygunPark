@@ -1,3 +1,5 @@
+import { assertDemoUserActive } from '@/features/admin/demoUserState'
+import { demoIsAdminUser } from '@/features/admin/adminRole'
 import { findDemoSpot } from '@/features/spots/mockSpots'
 import {
   canonicalPair,
@@ -9,7 +11,6 @@ import {
 } from '@/features/rewards/tokenRules'
 
 const STORE_KEY = 'uygunpark.demo.rewards'
-const ADMIN_EMAIL = 'admin@uygunpark.demo'
 
 export type DemoReward = {
   id: string
@@ -198,8 +199,56 @@ export function pairWouldBlockForTests(userA: string, userB: string, now = Date.
   return pairBlocked(low, high, now, requireStore(now))
 }
 
-export function demoIsAdmin(email: string | null | undefined): boolean {
-  return email?.toLowerCase() === ADMIN_EMAIL
+export function demoIsAdmin(email: string | null | undefined, userId?: string): boolean {
+  return demoIsAdminUser(email, userId)
+}
+
+export function listDemoRewardsRaw(): DemoReward[] {
+  return [...requireStore().rewards]
+}
+
+export function listDemoRewardPairsForAbuse(): { low: string; high: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const pair of requireStore().pairs) {
+    const key = `${pair.low}:${pair.high}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts.entries()].map(([key, count]) => {
+    const [low, high] = key.split(':')
+    return { low: low ?? '', high: high ?? '', count }
+  })
+}
+
+export function adminReverseDemoLedgerById(ledgerId: string): string {
+  const rowStore = requireStore()
+  const row = rowStore.ledger.find((item) => item.id === ledgerId)
+  if (!row || row.kind === 'reversal') throw new Error('işlem reddedildi')
+  const reversed = rowStore.ledger.some(
+    (item) =>
+      item.kind === 'reversal' &&
+      item.userId === row.userId &&
+      item.amount === -row.amount &&
+      item.redemptionId === row.redemptionId &&
+      Date.parse(item.createdAt) > Date.parse(row.createdAt),
+  )
+  if (reversed) throw new Error('işlem reddedildi')
+  const id = crypto.randomUUID()
+  rowStore.ledger = [
+    ...rowStore.ledger,
+    {
+      id,
+      userId: row.userId,
+      kind: 'reversal',
+      amount: -row.amount,
+      spotId: row.spotId,
+      reservationId: row.reservationId,
+      redemptionId: row.redemptionId,
+      counterpartyId: row.counterpartyId,
+      createdAt: new Date().toISOString(),
+    },
+  ]
+  persist()
+  return id
 }
 
 function balanceFor(userId: string, rowStore: StoreShape): number {
@@ -236,6 +285,8 @@ export function awardDemoArrivalRewards(
   const rowStore = requireStore(now)
   const spot = findDemoSpot(spotId)
   if (!spot || spot.ownerId === parkerId) throw new Error('işlem reddedildi')
+  assertDemoUserActive(parkerId)
+  assertDemoUserActive(spot.ownerId)
 
   const ownerId = spot.ownerId
   const { low, high } = canonicalPair(parkerId, ownerId)
@@ -303,6 +354,7 @@ export async function redeemDemoReward(
   idempotencyKey: string,
   now = Date.now(),
 ): Promise<{ redemptionId: string; couponCode: string }> {
+  assertDemoUserActive(userId)
   const rowStore = requireStore(now)
   const cached = replay<{ redemptionId: string; couponCode: string }>('redeem_reward', idempotencyKey)
   if (cached) return cached

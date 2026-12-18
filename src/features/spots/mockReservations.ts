@@ -1,3 +1,4 @@
+import { assertDemoUserActive } from '@/features/admin/demoUserState'
 import { awardDemoArrivalRewards } from '@/features/rewards/mockRewards'
 import { arrivalAccuracyIssue, arrivalDistanceIssue } from '@/features/spots/arrivalRules'
 import { findDemoSpot, setDemoSpotStatus } from '@/features/spots/mockSpots'
@@ -102,6 +103,7 @@ export async function startDemoDeparture(
   now = Date.now(),
 ): Promise<DemoReservation> {
   hydrate()
+  assertDemoUserActive(userId)
   const cached = replay('start_departure', idempotencyKey)
   if (cached) return cached
 
