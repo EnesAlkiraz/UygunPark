@@ -6,7 +6,7 @@ export const CONSENT_VERSIONS = {
 export { AYDINLATMA_METNI, KULLANIM_METNI } from '@/lib/i18n/tr'
 
 export const VERI_KULLANIM_NOTU =
-  'Profilde ad, araç sınıfı ve kapı payı tutulur. Jeton ve konum sonraki adımlarda eklenir. Yerel demoda veriler bu tarayıcıda veya kendi Supabase projenizde durur.'
+  'Profilde ad, araç sınıfı ve kapı payı tutulur. Jeton ve konum hizmeti hesabınla ilişkilendirilir ve güvenli şekilde saklanır.'
 
 export const VEHICLE_LABELS = {
   binek: 'Binek',

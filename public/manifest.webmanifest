@@ -1,14 +1,14 @@
 {
   "name": "UygunPark",
   "short_name": "UygunPark",
-  "description": "Uygun park yeri paylaşımı — yerel demo",
+  "description": "Uygun park yeri paylaşımı ve jeton ödülleri",
   "lang": "tr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#10b981",
-  "background_color": "#f7f8fa",
+  "background_color": "#f8fafc",
   "icons": [
     {
       "src": "/icons/icon-192.png",

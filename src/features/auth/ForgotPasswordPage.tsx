@@ -28,7 +28,7 @@ export function ForgotPasswordPage() {
       setStatus(
         successStatus(
           demo
-            ? 'Demo: sıfırlama hazır. Yeni parolayı belirlemek için sonraki ekrana geç.'
+            ? 'Sıfırlama hazır. Yeni parolanı belirlemek için sonraki ekrana geç.'
             : 'Varsa bu adrese sıfırlama bağlantısı gönderilir.',
         ),
       )
@@ -59,7 +59,7 @@ export function ForgotPasswordPage() {
       {demo ? (
         <p className="text-sm text-muted">
           <Link className="text-accent underline" to={`/parola-yenile?email=${encodeURIComponent(email)}`}>
-            Demo: yeni parola belirle
+            Yeni parola belirle
           </Link>
         </p>
       ) : null}

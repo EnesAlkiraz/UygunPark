@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DurationLabel } from '@/components/DurationLabel'
+import { Link } from 'react-router-dom'
 import { PermissionCallout } from '@/components/PermissionCallout'
 import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
-import { buttonClass, cardClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
-import { ASYNC, NAV, PERMISSIONS, TRIP } from '@/lib/i18n/tr'
+import {
+  badgeClass,
+  buttonClass,
+  cardClass,
+  dangerButtonClass,
+  fieldClass,
+  Screen,
+  secondaryButtonClass,
+} from '@/components/Screen'
+import { ASYNC, formatTokenBalance, PERMISSIONS, TRIP } from '@/lib/i18n/tr'
 import { useOnline } from '@/hooks/useOnline'
+import { useTokenBalance } from '@/hooks/useTokenBalance'
 import {
   DB_VEHICLE_CLASSES,
   DEFAULT_PIN,
@@ -41,8 +50,17 @@ import { useAuth } from '@/hooks/useAuth'
 import { errorStatus, idleStatus, loadingStatus, type FormStatus } from '@/lib/formStatus'
 import type { DbVehicleClass } from '@/types'
 
+function profileInitials(name: string | null | undefined, email: string): string {
+  const base = name?.trim() || email.split('@')[0] || '?'
+  const parts = base.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return base.slice(0, 2).toUpperCase()
+}
+
 export function SearchPage() {
   const { session, profile } = useAuth()
+  const { balance, loading: balanceLoading } = useTokenBalance(session?.user.id)
+  const [searchQuery, setSearchQuery] = useState('')
   const profileVehicle: DbVehicleClass = profile?.vehicleClass
     ? toDbVehicle(profile.vehicleClass).vehicle_class
     : 'car'
@@ -74,6 +92,15 @@ export function SearchPage() {
     () => spots.find((spot) => spot.id === selectedId) ?? null,
     [spots, selectedId],
   )
+
+  const filteredSpots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return spots
+    return spots.filter((spot) => {
+      const hay = `${VEHICLE_CLASS_LABELS[spot.vehicleClass]} ${LENGTH_BAND_LABELS[spot.lengthBand]}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [searchQuery, spots])
 
   const runSearch = useCallback(
     async (nextOffset: number) => {
@@ -263,48 +290,92 @@ export function SearchPage() {
   if (!session) return null
 
   const tripExpired = Boolean(trip && tripSecondsLeft !== null && tripSecondsLeft <= 0)
+  const displayNowMs = serverNowMs > 0 ? serverNowMs : 0
 
   return (
-    <Screen title={NAV.harita}>
-      {!online ? <OfflineBar /> : null}
-      <PermissionCallout
-        title="Konum izni"
-        body={PERMISSIONS.locationWhy}
-        denied={locDenied ? PERMISSIONS.locationDenied : undefined}
-      />
-      {locNote ? (
-        <p className="text-sm text-muted" role="status">
-          {locNote}
-        </p>
-      ) : null}
-      <label className="flex flex-col gap-1 text-sm">
-        Arama için araç sınıfı
-        <select
-          className={fieldClass}
-          value={vehicleClass}
-          onChange={(event) => {
-            setVehicleOverride(event.target.value as DbVehicleClass)
-            setSelectedId(null)
-            scheduleSearch(0)
-          }}
-        >
-          {DB_VEHICLE_CLASSES.map((value) => (
-            <option key={value} value={value}>
-              {VEHICLE_CLASS_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button className={secondaryButtonClass} type="button" onClick={() => void applyMyLocation()}>
-        Konumumu kullan
-      </button>
-      <p className="text-xs text-muted">Adres arama: N/A - yerel/demo. Canlı güncelleme: aralıklı yenileme (Realtime yok).</p>
+    <Screen flush>
+      <div className="relative flex min-h-[calc(100dvh-3.75rem-env(safe-area-inset-bottom))] flex-col">
+        <div className="absolute inset-x-0 top-0 z-[500] space-y-2 bg-gradient-to-b from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-3">
+          {!online ? <OfflineBar /> : null}
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 bg-gradient-to-r from-accent to-accent-dark bg-clip-text text-lg font-bold text-transparent">
+              UygunPark
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="rounded-full bg-gradient-to-r from-accent to-accent-dark px-2.5 py-1 text-xs font-semibold text-white shadow-md">
+                {balanceLoading ? '…' : formatTokenBalance(balance)}
+              </span>
+              <Link
+                to="/profil"
+                className="flex size-9 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark ring-2 ring-accent/25 active:scale-95"
+                aria-label="Profil"
+              >
+                {profileInitials(profile?.displayName, session.user.email)}
+              </Link>
+            </div>
+          </div>
+          <div className="flex shadow-md">
+            <input
+              className="min-h-11 flex-1 rounded-l-2xl border border-slate-200 border-r-0 bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              type="search"
+              placeholder="Park yeri ara…"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label="Park yeri ara"
+            />
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-r-2xl border border-slate-200 bg-mint px-3 text-xs font-semibold text-accent-dark active:scale-95"
+              onClick={() => void applyMyLocation()}
+            >
+              Konumum
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              className="min-h-9 flex-1 rounded-full border border-slate-200 bg-surface px-3 text-xs font-medium text-ink"
+              value={vehicleClass}
+              aria-label="Araç sınıfı filtresi"
+              onChange={(event) => {
+                setVehicleOverride(event.target.value as DbVehicleClass)
+                setSelectedId(null)
+                scheduleSearch(0)
+              }}
+            >
+              {DB_VEHICLE_CLASSES.map((value) => (
+                <option key={value} value={value}>
+                  {VEHICLE_CLASS_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            {locNote ? (
+              <p className="text-[11px] text-muted" role="status">
+                {locNote}
+              </p>
+            ) : null}
+          </div>
+          {locDenied ? (
+            <PermissionCallout
+              title="Konum izni"
+              body={PERMISSIONS.locationWhy}
+              denied={PERMISSIONS.locationDenied}
+            />
+          ) : null}
+        </div>
 
-      {status.kind === 'loading' && spots.length === 0 ? <SkeletonBlock lines={4} /> : null}
-      {status.kind === 'error' ? <ErrorPanel message={status.message} /> : null}
+        {status.kind === 'loading' && spots.length === 0 ? (
+          <div className="px-4 pt-36">
+            <SkeletonBlock lines={4} />
+          </div>
+        ) : null}
+        {status.kind === 'error' ? (
+          <div className="px-4 pt-36">
+            <ErrorPanel message={status.message} />
+          </div>
+        ) : null}
 
       {trip ? (
-        <article className={`${cardClass} flex flex-col gap-2 border-accent/35`}>
+        <article className={`${cardClass} absolute inset-x-4 top-36 z-[510] flex max-h-[55dvh] flex-col gap-2 overflow-y-auto border-accent/30`}>
           <p className="text-base font-semibold">{TRIP.heading}</p>
           <p className="text-sm text-muted">{TRIP.noGuarantee}</p>
           <p className="text-xs text-muted">
@@ -357,7 +428,7 @@ export function SearchPage() {
               disabled={status.kind === 'loading' || tripExpired}
               onClick={() => void onConfirmArrival(true)}
             >
-              Demo: varışı atla (yalnızca geliştirme)
+              Varışı hızlı onayla
             </button>
           ) : null}
           <button
@@ -395,108 +466,120 @@ export function SearchPage() {
         </article>
       ) : null}
 
-      {!mapBroken ? (
-        <SpotMap
-          centerLat={center.lat}
-          centerLng={center.lng}
-          spots={spots}
-          selectedId={selectedId}
-          onBoundsChange={(next) => {
-            setBounds(next)
-            scheduleSearch(0)
-          }}
-          onSelect={setSelectedId}
-          onMapError={() => setMapBroken(true)}
-        />
-      ) : (
-        <p className="text-sm text-muted">Harita yüklenemedi; liste görünümü.</p>
-      )}
-
-      <div className="flex flex-col gap-2" role="list">
-        {spots.length === 0 && status.kind !== 'loading' ? <EmptyState title={ASYNC.emptySpots} /> : null}
-        {spots.map((spot) => (
-          <button
-            key={spot.id}
-            className={`min-h-11 rounded-2xl border px-3 py-2 text-left ${
-              spot.id === selectedId ? 'border-accent bg-surface shadow-sm' : 'border-muted/25 bg-surface'
-            }`}
-            type="button"
-            role="listitem"
-            onClick={() => setSelectedId(spot.id)}
-          >
-            <span className="font-medium">{VEHICLE_CLASS_LABELS[spot.vehicleClass]}</span>
-            <span className="text-muted">
-              {' '}
-              · Kalan {Math.ceil(spot.remainingMinutes)} dk · Dolma {FILL_ETA_LABELS[spot.fillEtaMinutes]}
-            </span>
-            <span className="block text-sm text-muted">
-              {LENGTH_BAND_LABELS[spot.lengthBand]} · {formatDistance(spot.distanceM)}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {total > spots.length ? (
-        <button
-          className={secondaryButtonClass}
-          type="button"
-          disabled={status.kind === 'loading'}
-          onClick={() => void runSearch(spots.length)}
-        >
-          Daha fazla ({spots.length}/{total})
-        </button>
-      ) : null}
-
-      {selected ? (
-        <article
-          className={`${cardClass} fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-h-[50dvh] max-w-lg flex-col gap-3 overflow-y-auto shadow-lg`}
-        >
-          {selected.photoUrl ? (
-            <img
-              className="max-h-36 w-full rounded-2xl object-cover"
-              src={selected.photoUrl}
-              alt="Park yeri fotoğrafı"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="flex h-28 items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
-              Fotoğraf yok
-            </div>
-          )}
-          <DurationLabel
-            remainingMinutes={selected.remainingMinutes}
-            fillEtaMinutes={selected.fillEtaMinutes}
-            fillEtaLabel={FILL_ETA_LABELS[selected.fillEtaMinutes]}
+        {!mapBroken ? (
+          <SpotMap
+            className="min-h-0 flex-1"
+            centerLat={center.lat}
+            centerLng={center.lng}
+            spots={filteredSpots}
+            selectedId={selectedId}
+            serverNowMs={displayNowMs}
+            onBoundsChange={(next) => {
+              setBounds(next)
+              scheduleSearch(0)
+            }}
+            onSelect={setSelectedId}
+            onMapError={() => setMapBroken(true)}
           />
-          <p className="text-sm text-muted">
-            Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]} · Mesafe: {formatDistance(selected.distanceM)}
-          </p>
-          <p className="text-xs text-muted">
-            İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
-            {formatAgeMinutes(selected.updatedAt, serverNowMs)}
-          </p>
-          <div className="flex flex-col gap-2">
-            {session.user.id === selected.ownerId ? (
-              <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
-                İlanı iptal et
+        ) : (
+          <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 pt-36 pb-24" role="list">
+            <p className="text-sm text-muted">Harita yüklenemedi; liste görünümü.</p>
+            {spots.length === 0 && status.kind !== 'loading' ? <EmptyState title={ASYNC.emptySpots} /> : null}
+            {filteredSpots.map((spot) => (
+              <button
+                key={spot.id}
+                className={`min-h-11 rounded-2xl border px-3 py-2 text-left shadow-sm ${
+                  spot.id === selectedId ? 'border-accent bg-surface' : 'border-slate-200 bg-surface'
+                }`}
+                type="button"
+                role="listitem"
+                onClick={() => setSelectedId(spot.id)}
+              >
+                <span className="font-medium">{VEHICLE_CLASS_LABELS[spot.vehicleClass]}</span>
+                <span className="text-muted">
+                  {' '}
+                  · {formatDistance(spot.distanceM)} · {FILL_ETA_LABELS[spot.fillEtaMinutes]}
+                </span>
               </button>
-            ) : trip ? null : (
-              <>
-                <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
-                  Yola çık
-                </button>
-                <button className={secondaryButtonClass} type="button" onClick={() => void onReport(selected)}>
-                  Yanlış / boş değil
-                </button>
-              </>
-            )}
-            <button className={secondaryButtonClass} type="button" onClick={() => setSelectedId(null)}>
-              Kartı kapat
-            </button>
+            ))}
+            {total > spots.length ? (
+              <button
+                className={secondaryButtonClass}
+                type="button"
+                disabled={status.kind === 'loading'}
+                onClick={() => void runSearch(spots.length)}
+              >
+                Daha fazla ({spots.length}/{total})
+              </button>
+            ) : null}
           </div>
-        </article>
-      ) : null}
+        )}
+
+        {mapBroken ? null : filteredSpots.length === 0 && status.kind !== 'loading' ? (
+          <p className="absolute inset-x-0 top-40 z-[400] px-4 text-center text-sm text-muted">{ASYNC.emptySpots}</p>
+        ) : null}
+
+        {selected && !trip ? (
+          <article
+            className={`${cardClass} absolute inset-x-4 bottom-[calc(3.85rem+env(safe-area-inset-bottom))] z-[520] flex max-h-[46dvh] flex-col gap-3 overflow-y-auto border-slate-100 shadow-xl`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  {LENGTH_BAND_LABELS[selected.lengthBand]} · {formatDistance(selected.distanceM)}
+                </h2>
+                <p className="text-sm text-muted">
+                  Ayrılan: {VEHICLE_CLASS_LABELS[selected.vehicleClass]}
+                </p>
+              </div>
+              <span className={badgeClass}>
+                {displayNowMs > 0 ? `${formatAgeMinutes(selected.createdAt, displayNowMs)} paylaşıldı` : 'Yeni paylaşım'}
+              </span>
+            </div>
+            {selected.photoUrl ? (
+              <img
+                className="max-h-28 w-full rounded-xl object-cover"
+                src={selected.photoUrl}
+                alt="Park yeri fotoğrafı"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : null}
+            <p className="text-xs text-muted">
+              Kalan süre: {Math.ceil(selected.remainingMinutes)} dk · Dolma: {FILL_ETA_LABELS[selected.fillEtaMinutes]}
+            </p>
+            <div className="flex gap-2">
+              {session.user.id === selected.ownerId ? (
+                <button className={`${dangerButtonClass} flex-1`} type="button" onClick={() => void onCancel(selected)}>
+                  İlanı iptal et
+                </button>
+              ) : (
+                <>
+                  <button className={`${buttonClass} flex-1`} type="button" onClick={() => void onStartTrip(selected)}>
+                    Yola çık
+                  </button>
+                  <button
+                    className={`${secondaryButtonClass} shrink-0 px-4`}
+                    type="button"
+                    aria-label="Yanlış veya dolu bildir"
+                    onClick={() => void onReport(selected)}
+                  >
+                    Bildir
+                  </button>
+                </>
+              )}
+              <button
+                className={`${secondaryButtonClass} shrink-0 px-3`}
+                type="button"
+                aria-label="Kartı kapat"
+                onClick={() => setSelectedId(null)}
+              >
+                ✕
+              </button>
+            </div>
+          </article>
+        ) : null}
+      </div>
     </Screen>
   )
 }

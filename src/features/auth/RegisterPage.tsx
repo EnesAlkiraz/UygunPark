@@ -10,7 +10,7 @@ import { errorStatus, idleStatus, loadingStatus, type FormStatus } from '@/lib/f
 import { toUserMessage } from '@/lib/userMessage'
 
 export function RegisterPage() {
-  const { demo, session, signUp } = useAuth()
+  const { session, signUp } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -66,7 +66,7 @@ export function RegisterPage() {
 
   return (
     <Screen title="Kayıt">
-      {demo ? <p className="text-sm text-muted">Supabase yok; onay sürümü bu tarayıcıda saklanır.</p> : null}
+      <p className="text-sm text-muted">Kayıt sonrası e-postanı doğrulayıp profilini tamamlayarak paylaşıma başlayabilirsin.</p>
       <form className="flex flex-col gap-3" onSubmit={(event) => void onSubmit(event)} noValidate>
         <label className="flex flex-col gap-1 text-sm">
           E-posta

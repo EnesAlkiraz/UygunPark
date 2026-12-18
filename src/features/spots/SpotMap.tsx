@@ -2,16 +2,18 @@ import { useEffect, useRef } from 'react'
 import type { LatLngBounds, Map as LeafletMap } from 'leaflet'
 import { readTileUrlTemplate } from '@/features/spots/mapConfig'
 import { DEFAULT_PIN } from '@/features/spots/constants'
-import { pinColorForRemaining, type MapBounds, type RankedSpot } from '@/features/spots/searchLogic'
+import { formatAgeMinutes, type MapBounds, type RankedSpot } from '@/features/spots/searchLogic'
 
 type SpotMapProps = {
   centerLat: number
   centerLng: number
   spots: RankedSpot[]
   selectedId: string | null
+  serverNowMs: number
   onBoundsChange: (bounds: MapBounds) => void
   onSelect: (id: string) => void
   onMapError: () => void
+  className?: string
 }
 
 function boundsToPayload(bounds: LatLngBounds): MapBounds {
@@ -23,14 +25,26 @@ function boundsToPayload(bounds: LatLngBounds): MapBounds {
   }
 }
 
+function pinHtml(spot: RankedSpot, selected: boolean, serverNowMs: number): string {
+  const age = formatAgeMinutes(spot.createdAt, serverNowMs)
+  const timeLabel = age === 'Az önce' ? 'Şimdi' : age
+  const scale = selected ? '1.12' : '1'
+  return `<div style="display:flex;flex-direction:column;align-items:center;transform:scale(${scale});transform-origin:center bottom">
+    <motion-pin style="display:flex;width:28px;height:28px;border-radius:9999px;background:linear-gradient(145deg,#10B981,#059669);border:2.5px solid #fff;box-shadow:0 4px 12px rgba(16,185,129,.45);align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;font-family:system-ui,sans-serif">P</motion-pin>
+    <span style="margin-top:2px;padding:1px 6px;border-radius:9999px;background:#0f172a;color:#fff;font-size:9px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2)">${timeLabel}</span>
+  </div>`
+}
+
 export function SpotMap({
   centerLat,
   centerLng,
   spots,
   selectedId,
+  serverNowMs,
   onBoundsChange,
   onSelect,
   onMapError,
+  className,
 }: SpotMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
@@ -54,7 +68,7 @@ export function SpotMap({
         const map = leaflet.map(hostRef.current, {
           center: [centerLat || DEFAULT_PIN.lat, centerLng || DEFAULT_PIN.lng],
           zoom: 15,
-          zoomControl: true,
+          zoomControl: false,
         })
         leaflet
           .tileLayer(readTileUrlTemplate(), {
@@ -62,6 +76,7 @@ export function SpotMap({
             maxZoom: 19,
           })
           .addTo(map)
+        leaflet.control.zoom({ position: 'bottomright' }).addTo(map)
 
         const markers = leaflet.layerGroup().addTo(map)
         mapRef.current = map
@@ -82,7 +97,6 @@ export function SpotMap({
       mapRef.current = null
       markerLayerRef.current = null
     }
-    // yalnızca ilk kurulum
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -94,20 +108,20 @@ export function SpotMap({
       const leaflet = await import('leaflet')
       layer.clearLayers()
       for (const spot of spots) {
-        const color = pinColorForRemaining(spot.remainingMinutes)
+        const selected = spot.id === selectedId
         const icon = leaflet.divIcon({
-          className: '',
-          html: `<span style="display:block;width:14px;height:14px;border-radius:9999px;border:2px solid #fff;background:${color};box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`,
-          iconSize: [14, 14],
-          iconAnchor: [7, 7],
+          className: 'spot-pin-icon',
+          html: pinHtml(spot, selected, serverNowMs),
+          iconSize: [36, 48],
+          iconAnchor: [18, 42],
         })
         const marker = leaflet.marker([spot.lat, spot.lng], { icon })
         marker.on('click', () => onSelect(spot.id))
-        if (spot.id === selectedId) marker.setZIndexOffset(500)
+        if (selected) marker.setZIndexOffset(500)
         marker.addTo(layer)
       }
     })()
-  }, [spots, selectedId, onSelect])
+  }, [spots, selectedId, onSelect, serverNowMs])
 
   useEffect(() => {
     const map = mapRef.current
@@ -118,14 +132,16 @@ export function SpotMap({
   }, [centerLat, centerLng])
 
   return (
-    <div className="flex flex-col gap-1">
-      <div ref={hostRef} className="h-64 w-full rounded-md border border-muted/30 sm:h-80" />
-      <p className="text-xs text-muted">
+    <div className={`relative flex flex-col ${className ?? ''}`}>
+      <div
+        ref={hostRef}
+        className={className?.includes('flex-1') ? 'min-h-0 flex-1 w-full' : 'h-64 w-full sm:h-80'}
+      />
+      <p className="pointer-events-none absolute bottom-1 left-2 z-[400] rounded bg-surface/80 px-1.5 py-0.5 text-[10px] text-muted backdrop-blur-sm">
         ©{' '}
         <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
-          OpenStreetMap
-        </a>{' '}
-        katkıda bulunanlar
+          OSM
+        </a>
       </p>
     </div>
   )

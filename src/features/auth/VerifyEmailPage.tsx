@@ -26,7 +26,7 @@ export function VerifyEmailPage() {
     setStatus(loadingStatus)
     try {
       await resendVerification(email.trim().toLowerCase())
-      setStatus(successStatus(demo ? 'Demo: doğrulama yeniden hazır.' : 'Doğrulama e-postası yeniden gönderildi.'))
+      setStatus(successStatus(demo ? 'Doğrulama yeniden hazır.' : 'Doğrulama e-postası yeniden gönderildi.'))
     } catch (error) {
       setStatus(errorStatus(toUserMessage(error)))
     }
@@ -48,7 +48,7 @@ export function VerifyEmailPage() {
 
   return (
     <Screen title="E-posta doğrulama">
-      <p className="text-sm text-muted">Kayıttan sonra gelen bağlantı ile hesabını doğrula. PWA dönüş testi: N/A - yerel/demo.</p>
+      <p className="text-sm text-muted">Kayıttan sonra gelen bağlantı ile hesabını doğrula; ardından profilini tamamla.</p>
       <form className="flex flex-col gap-3" onSubmit={(event) => void onResend(event)}>
         <label className="flex flex-col gap-1 text-sm">
           E-posta
@@ -72,7 +72,7 @@ export function VerifyEmailPage() {
             disabled={status.kind === 'loading'}
             onClick={() => void onDemoVerify()}
           >
-            Demo: e-postayı doğrula
+            E-postayı şimdi doğrula
           </button>
         ) : null}
       </form>

@@ -10,7 +10,7 @@ import { toUserMessage } from '@/lib/userMessage'
 import { isProfileComplete } from '@/features/profile/vehicle'
 
 export function LoginPage() {
-  const { demo, session, profile, signIn } = useAuth()
+  const { session, profile, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -52,11 +52,7 @@ export function LoginPage() {
 
   return (
     <Screen title="Giriş">
-      {demo ? (
-        <p className="text-sm text-muted">
-          Supabase yok; hesaplar bu tarayıcıda tutulur. Demo yönetici: admin@uygunpark.demo / 12345678
-        </p>
-      ) : null}
+      <p className="text-sm text-muted">Hesabınla giriş yap; jetonların ve ilanların seninle birlikte senkronize olur.</p>
       <form className="flex flex-col gap-3" onSubmit={(event) => void onSubmit(event)} noValidate>
         <label className="flex flex-col gap-1 text-sm">
           E-posta

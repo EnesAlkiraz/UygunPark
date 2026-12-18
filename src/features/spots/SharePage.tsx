@@ -2,7 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { PermissionCallout } from '@/components/PermissionCallout'
 import { EmptyState, OfflineBar, SuccessPanel } from '@/components/ui/AsyncPanels'
 import { FieldError, FormNotice } from '@/components/FormNotice'
-import { buttonClass, cardClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import {
+  badgeClass,
+  buttonClass,
+  cardClass,
+  dangerButtonClass,
+  fieldClass,
+  Screen,
+  secondaryButtonClass,
+} from '@/components/Screen'
 import { NAV, PERMISSIONS, ASYNC } from '@/lib/i18n/tr'
 import { useOnline } from '@/hooks/useOnline'
 import {
@@ -37,7 +45,7 @@ export function SharePage() {
   const [source, setSource] = useState<'gps' | 'pin'>(demo ? 'pin' : 'gps')
   const [accuracy, setAccuracy] = useState(demo ? 50 : 0)
   const [pinReady, setPinReady] = useState(demo)
-  const [locNote, setLocNote] = useState(demo ? 'Demo: konum izni istenmez. Pini sürükleyin.' : '')
+  const [locNote, setLocNote] = useState(demo ? 'Haritada pini sürükleyerek konumu ayarlayın.' : '')
   const online = useOnline()
   const [locDenied, setLocDenied] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
@@ -186,15 +194,47 @@ export function SharePage() {
     }
   }
 
-  const submitLabel = failed ? 'Tekrar dene' : !demo && !pinReady ? 'Konumu al' : 'Paylaş'
+  const submitLabel = failed
+    ? 'Tekrar dene'
+    : !demo && !pinReady
+      ? 'Konumu doğrula'
+      : 'Park yerini paylaş'
+
+  const stepDone = {
+    vehicle: Boolean(vehicleClass),
+    length: Boolean(lengthBand),
+    fill: fillEta !== null,
+    photo: Boolean(photo),
+  }
 
   return (
     <Screen title={NAV.paylas}>
-      {!online ? <OfflineBar message={demo ? 'Çevrimdışı demo: ilan bu cihazda kalır.' : ASYNC.offlineShare} /> : null}
-      <p className="text-sm text-muted">Adım 1–3: bilgiler · Adım 4: fotoğraf (kilitli) · Son: konum ve paylaş</p>
+      {!online ? <OfflineBar message={ASYNC.offlineShare} /> : null}
+      <div className="flex items-center gap-2">
+        {([1, 2, 3] as const).map((step) => (
+          <span
+            key={step}
+            className={`flex size-8 items-center justify-center rounded-full text-sm font-bold ${
+              (step === 1 && stepDone.vehicle) ||
+              (step === 2 && stepDone.length) ||
+              (step === 3 && stepDone.fill)
+                ? 'bg-gradient-to-br from-accent to-accent-dark text-white shadow-md'
+                : 'border border-slate-200 bg-surface text-muted'
+            }`}
+          >
+            {step}
+          </span>
+        ))}
+        <span className="text-sm text-muted">Araç · Uzunluk · Süre</span>
+      </div>
       <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="text-sm font-medium">1. Araç sınıfı</legend>
+          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
+              1
+            </span>
+            Araç sınıfı
+          </legend>
           {DB_VEHICLE_CLASSES.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -209,7 +249,12 @@ export function SharePage() {
           ))}
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="text-sm font-medium">2. Uzunluk bandı</legend>
+          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
+              2
+            </span>
+            Uzunluk bandı
+          </legend>
           {LENGTH_BANDS.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -224,7 +269,12 @@ export function SharePage() {
           ))}
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="text-sm font-medium">3. Tahmini dolma süresi (metin etiket)</legend>
+          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
+              3
+            </span>
+            Tahmini dolma süresi
+          </legend>
           {FILL_ETAS.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -242,35 +292,37 @@ export function SharePage() {
           className={`${cardClass} flex flex-col gap-2 ${unlocked ? '' : 'opacity-70'}`}
           disabled={!unlocked || busy}
         >
-          <legend className="text-sm font-medium">4. Fotoğraf {!unlocked ? '(kilitli)' : ''}</legend>
+          <legend className="text-sm font-semibold text-ink">Fotoğraf {!unlocked ? '(önce 1–3)' : ''}</legend>
           <PermissionCallout title="Kamera / galeri" body={PERMISSIONS.cameraWhy} />
-          <p id="photo-rule" className="text-sm text-muted">
-            Fotoğrafta kişi ve plaka olmasın.
+          <p id="photo-rule" className="rounded-xl bg-mint px-3 py-2 text-sm text-accent-dark">
+            Kişi ve plaka görünmesin; yüz ve plakayı kapatın veya kadraj dışı bırakın.
           </p>
           {unlocked ? null : <FieldError message="Önce araç sınıfı, uzunluk ve süreyi seçin." />}
-          <label className="flex min-h-11 items-center text-sm">
-            Kamera
-            <input
-              className="ml-3 min-h-11"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic"
-              capture="environment"
-              aria-describedby="photo-rule"
-              disabled={!unlocked || busy}
-              onChange={(event) => void onFile(event.target.files?.[0])}
-            />
-          </label>
-          <label className="flex min-h-11 items-center text-sm">
-            Galeri
-            <input
-              className="ml-3 min-h-11"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic"
-              aria-describedby="photo-rule"
-              disabled={!unlocked || busy}
-              onChange={(event) => void onFile(event.target.files?.[0])}
-            />
-          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center gap-2 text-center`}>
+              <span aria-hidden>📷</span> Fotoğraf çek
+              <input
+                className="absolute inset-0 cursor-pointer opacity-0"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic"
+                capture="environment"
+                aria-describedby="photo-rule"
+                disabled={!unlocked || busy}
+                onChange={(event) => void onFile(event.target.files?.[0])}
+              />
+            </label>
+            <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center text-center`}>
+              Galeriden ekle
+              <input
+                className="absolute inset-0 cursor-pointer opacity-0"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic"
+                aria-describedby="photo-rule"
+                disabled={!unlocked || busy}
+                onChange={(event) => void onFile(event.target.files?.[0])}
+              />
+            </label>
+          </div>
           {preview ? (
             <img
               className="h-40 w-full rounded-2xl object-cover"
@@ -290,7 +342,11 @@ export function SharePage() {
           denied={locDenied ? PERMISSIONS.locationDenied : undefined}
         />
         {pinReady ? (
-          <div className={`${cardClass} flex flex-col gap-2`}>
+          <div className={`${cardClass} flex flex-col gap-2 border-accent/20`}>
+            <p className="text-sm font-semibold text-ink">Aktüel konum</p>
+            <p className="text-sm text-muted">
+              Konum doğrulandı (±{Math.round(resolveAccuracy(source, accuracy))} m). Pini sürükleyerek ince ayar yapın.
+            </p>
             <PinMap lat={lat} lng={lng} onMove={movePin} />
             {locNote ? (
               <p role="status" className="text-sm text-muted">
@@ -322,7 +378,10 @@ export function SharePage() {
           <p className="text-sm text-muted">Konum, paylaş veya «Konumu al» ile istenir; reddedilirse pini elle ayarlayın.</p>
         )}
         <FormNotice status={status} />
-        <button className={buttonClass} type="submit" disabled={busy || !unlocked || !photo}>
+        {unlocked && photo ? (
+          <p className={`${badgeClass} w-fit px-3 py-1.5 text-sm`}>+10 Jeton kazanacaksın</p>
+        ) : null}
+        <button className={`${buttonClass} text-base`} type="submit" disabled={busy || !unlocked || !photo}>
           {submitLabel}
         </button>
       </form>

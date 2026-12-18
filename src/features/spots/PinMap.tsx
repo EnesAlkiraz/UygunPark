@@ -19,7 +19,7 @@ export function PinMap({ lat, lng, onMove }: PinMapProps) {
   return (
     <div className="flex flex-col gap-2">
       <div
-        className="relative h-56 w-full overflow-hidden rounded-md border border-muted/30 bg-surface"
+        className="relative h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner"
         role="application"
         tabIndex={0}
         aria-label="Park pini. Sürükleyin veya ok tuşlarıyla kaydırın."
@@ -47,10 +47,12 @@ export function PinMap({ lat, lng, onMove }: PinMapProps) {
         {tile ? (
           <img className="h-full w-full object-cover" src={tile} alt="" loading="lazy" decoding="async" />
         ) : null}
-        <span className="absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-full rounded-full border-2 border-surface bg-accent" />
+        <span className="absolute top-1/2 left-1/2 flex size-8 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-surface bg-gradient-to-br from-accent to-accent-dark text-xs font-bold text-white shadow-lg">
+          P
+        </span>
       </div>
       <p className="text-xs text-muted">
-        {tile ? '© OpenStreetMap katkıda bulunanlar' : 'Demo harita. Pini sürükleyin veya koordinat girin.'}
+        {tile ? '© OpenStreetMap katkıda bulunanlar' : 'Önizleme haritası. Pini sürükleyin veya koordinat girin.'}
       </p>
     </div>
   )

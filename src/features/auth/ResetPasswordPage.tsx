@@ -47,7 +47,9 @@ export function ResetPasswordPage() {
 
   return (
     <Screen title="Yeni parola">
-      {demo ? <p className="text-sm text-muted">E-posta bağlantısı yok; demo sıfırlama bu formdan yapılır.</p> : null}
+      {demo ? (
+        <p className="text-sm text-muted">E-posta bağlantısı gelmediyse kayıtlı adresinle buradan yeni parola belirleyebilirsin.</p>
+      ) : null}
       <form className="flex flex-col gap-3" onSubmit={(event) => void onSubmit(event)} noValidate>
         {demo && !session ? (
           <label className="flex flex-col gap-1 text-sm">

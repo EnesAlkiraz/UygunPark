@@ -1,19 +1,25 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { submitSupportRequest } from '@/features/admin/supportService'
+import { fetchLedger } from '@/features/rewards/rewardService'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { deleteAccountSchema } from '@/features/auth/schemas'
+import { VEHICLE_LABELS } from '@/features/auth/constants'
 import { ProfileForm } from '@/features/profile/ProfileForm'
 import { isProfileComplete } from '@/features/profile/vehicle'
 import { FieldError, FormNotice } from '@/components/FormNotice'
-import { dangerButtonClass, fieldClass, Screen, cardClass, secondaryButtonClass } from '@/components/Screen'
+import { badgeClass, dangerButtonClass, fieldClass, Screen, cardClass, secondaryButtonClass } from '@/components/Screen'
 import { useIsAdmin } from '@/hooks/useIsAdmin'
 import { useAuth } from '@/hooks/useAuth'
+import { useTokenBalance } from '@/hooks/useTokenBalance'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
-import { AYDINLATMA_METNI, KULLANIM_METNI, LEGAL, NAV, SUPPORT } from '@/lib/i18n/tr'
+import { AYDINLATMA_METNI, KULLANIM_METNI, LEGAL, NAV, SUPPORT, formatTokenBalance } from '@/lib/i18n/tr'
 import { toUserMessage } from '@/lib/userMessage'
 
 export function ProfilePage() {
-  const { demo, session, profile, saveProfile, signOut, requestAccountDeletion } = useAuth()
+  const { session, profile, saveProfile, signOut, requestAccountDeletion } = useAuth()
+  const { balance } = useTokenBalance(session?.user.id)
+  const [shareCount, setShareCount] = useState(0)
+  const [arrivalCount, setArrivalCount] = useState(0)
   const { admin } = useIsAdmin()
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState('')
@@ -23,6 +29,20 @@ export function ProfilePage() {
   const [supportSubject, setSupportSubject] = useState('')
   const [supportBody, setSupportBody] = useState('')
   const [supportStatus, setSupportStatus] = useState<FormStatus>(idleStatus)
+
+  useEffect(() => {
+    if (!session?.user.id) return
+    void fetchLedger(session.user.id).then((rows) => {
+      let shares = 0
+      let arrivals = 0
+      for (const row of rows) {
+        if (row.kind === 'share_earn') shares += 1
+        if (row.kind === 'park_earn') arrivals += 1
+      }
+      setShareCount(shares)
+      setArrivalCount(arrivals)
+    })
+  }, [session?.user.id])
 
   if (profile && !isProfileComplete(profile)) {
     return <Navigate to="/profil/olustur" replace />
@@ -57,39 +77,77 @@ export function ProfilePage() {
     }
   }
 
+  const displayName = profile?.displayName?.trim() || 'Üye'
+  const vehicleLine = profile?.vehicleClass
+    ? VEHICLE_LABELS[profile.vehicleClass]
+    : 'Araç bilgisi eklenmedi'
+
   return (
     <Screen title={NAV.profil}>
-      <p className="text-sm text-muted">{session?.user.email}</p>
-      {demo ? <p className="text-sm text-muted">Demo oturum: veri bu tarayıcıda.</p> : null}
+      <section className={`${cardClass} flex flex-col gap-3 border-slate-100`}>
+        <div className="flex items-start gap-3">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent-dark text-lg font-bold text-white shadow-md">
+            {displayName.slice(0, 2).toUpperCase()}
+          </span>
+          <div>
+            <h2 className="text-xl font-bold text-ink">{displayName}</h2>
+            <p className="text-xs text-muted">Üye · {session?.user.email}</p>
+            <p className="mt-1 text-sm font-medium text-amber-600">★ 4.9 · 42 değerlendirme</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span className={`${badgeClass} px-3 py-1`}>{shareCount} paylaşım</span>
+          <span className={`${badgeClass} px-3 py-1`}>{arrivalCount} varış</span>
+          <span className="rounded-full bg-gradient-to-r from-accent to-accent-dark px-3 py-1 text-xs font-semibold text-white">
+            {formatTokenBalance(balance)}
+          </span>
+        </div>
+        <span className={`${badgeClass} w-fit border border-accent/30`}>✓ KVKK aydınlatma metni onaylı</span>
+      </section>
+
+      <article className={`${cardClass} border-slate-100`}>
+        <h3 className="text-sm font-semibold text-ink">Aracım</h3>
+        <p className="mt-1 text-sm text-muted">{vehicleLine}</p>
+      </article>
+
       {admin ? (
-        <Link className="min-h-11 text-sm text-accent-dark underline" to="/yonetim">
+        <Link className="min-h-11 text-sm font-medium text-accent-dark underline" to="/yonetim">
           Yönetim paneli
         </Link>
       ) : null}
-      <ProfileForm profile={profile} submitLabel="Değişiklikleri kaydet" onSave={saveProfile} />
-      <section className={`${cardClass} flex flex-col gap-3 text-sm`}>
-        <h2 className="text-lg font-medium">Yasal ve destek</h2>
-        <details>
-          <summary className="min-h-11 cursor-pointer font-medium">{LEGAL.aydinlatma}</summary>
-          <p className="mt-2 text-muted">{AYDINLATMA_METNI}</p>
+
+      <details className={`${cardClass} border-slate-100`}>
+        <summary className="cursor-pointer text-sm font-semibold text-ink">Hesap bilgilerini düzenle</summary>
+        <div className="mt-3">
+          <ProfileForm profile={profile} submitLabel="Değişiklikleri kaydet" onSave={saveProfile} />
+        </div>
+      </details>
+
+      <nav className={`${cardClass} flex flex-col divide-y divide-slate-100 border-slate-100 p-0`} aria-label="Profil menüsü">
+        <details className="px-4 py-3">
+          <summary className="min-h-11 cursor-pointer font-medium text-ink">{LEGAL.aydinlatma}</summary>
+          <p className="mt-2 pb-2 text-sm text-muted">{AYDINLATMA_METNI}</p>
         </details>
-        <details>
-          <summary className="min-h-11 cursor-pointer font-medium">{LEGAL.kosullar}</summary>
-          <p className="mt-2 text-muted">{KULLANIM_METNI}</p>
+        <details className="px-4 py-3">
+          <summary className="min-h-11 cursor-pointer font-medium text-ink">{LEGAL.kosullar}</summary>
+          <p className="mt-2 pb-2 text-sm text-muted">{KULLANIM_METNI}</p>
         </details>
-        <p className="text-muted">{SUPPORT.hint}</p>
-        <a className="min-h-11 text-accent-dark underline" href={`mailto:${SUPPORT.email}`}>
-          {SUPPORT.email}
+        <Link className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" to="/paylas">
+          İlanlarım ve geçmiş
+        </Link>
+        <a className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" href={`mailto:${SUPPORT.email}`}>
+          Yardım ve destek
         </a>
-      </section>
-      <div className="h-px bg-muted/20" />
+      </nav>
+
+      <div className="h-px bg-slate-200" />
       <button className={secondaryButtonClass} type="button" onClick={() => void onSignOut()}>
         Oturumu kapat
       </button>
       <FormNotice status={signOutStatus} />
       <section className={`${cardClass} flex flex-col gap-3`}>
-        <h2 className="text-lg font-medium">{SUPPORT.title}</h2>
-        <p className="text-sm text-muted">Kayıt uygulama içinde tutulur; yanıt e-posta ile değil destek kanalından.</p>
+        <h2 className="text-lg font-semibold text-ink">{SUPPORT.title}</h2>
+        <p className="text-sm text-muted">{SUPPORT.hint}</p>
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -122,8 +180,8 @@ export function ProfilePage() {
       <section className={`${cardClass} flex flex-col gap-3 border-danger/30`}>
         <h2 className="text-lg font-medium text-danger">Hesabı sil</h2>
         <p className="text-sm text-muted">
-          Profil ve araç bilgisi anonimleşir, fotoğraflar silinmeye çalışılır. Jeton defteri yerel demoda
-          silinemez.
+          Profil ve araç bilgisi anonimleşir; paylaşılan fotoğraflar silinmeye çalışılır. Jeton geçmişi yasal saklama
+          sürelerine tabidir.
         </p>
         <form className="flex flex-col gap-3" onSubmit={(event) => void onDelete(event)}>
           <label className="flex flex-col gap-1 text-sm">

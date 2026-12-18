@@ -9,11 +9,13 @@ import { useAuth } from '@/hooks/useAuth'
 import { PWA } from '@/lib/i18n/tr'
 
 const MAIN_TAB_PATHS = new Set(['/harita', '/paylas', '/oduller', '/profil'])
+const IMMERSIVE_HEADER_PATHS = new Set(['/harita'])
 
 export function AppShell() {
   const { session } = useAuth()
   const location = useLocation()
   const showBottomNav = Boolean(session && MAIN_TAB_PATHS.has(location.pathname))
+  const showHeader = !IMMERSIVE_HEADER_PATHS.has(location.pathname)
 
   return (
     <div className="min-h-dvh bg-canvas text-ink pt-[env(safe-area-inset-top)]">
@@ -23,7 +25,7 @@ export function AppShell() {
       >
         {PWA.skipToContent}
       </a>
-      <AppHeader />
+      {showHeader ? <AppHeader /> : null}
       <IosInstallHint />
       <PwaUpdateBanner />
       <NoticeBanner />
