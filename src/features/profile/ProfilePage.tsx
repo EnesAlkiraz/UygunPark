@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { submitSupportRequest } from '@/features/admin/supportService'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { deleteAccountSchema } from '@/features/auth/schemas'
 import { ProfileForm } from '@/features/profile/ProfileForm'
 import { isProfileComplete } from '@/features/profile/vehicle'
 import { FieldError, FormNotice } from '@/components/FormNotice'
-import { dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { dangerButtonClass, fieldClass, Screen, cardClass, secondaryButtonClass } from '@/components/Screen'
+import { useIsAdmin } from '@/hooks/useIsAdmin'
 import { useAuth } from '@/hooks/useAuth'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
+import { AYDINLATMA_METNI, KULLANIM_METNI, LEGAL, NAV, SUPPORT } from '@/lib/i18n/tr'
 import { toUserMessage } from '@/lib/userMessage'
 
 export function ProfilePage() {
   const { demo, session, profile, saveProfile, signOut, requestAccountDeletion } = useAuth()
+  const { admin } = useIsAdmin()
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState('')
   const [deleteStatus, setDeleteStatus] = useState<FormStatus>(idleStatus)
@@ -55,17 +58,37 @@ export function ProfilePage() {
   }
 
   return (
-    <Screen title="Profil">
+    <Screen title={NAV.profil}>
       <p className="text-sm text-muted">{session?.user.email}</p>
       {demo ? <p className="text-sm text-muted">Demo oturum: veri bu tarayıcıda.</p> : null}
+      {admin ? (
+        <Link className="min-h-11 text-sm text-accent-dark underline" to="/yonetim">
+          Yönetim paneli
+        </Link>
+      ) : null}
       <ProfileForm profile={profile} submitLabel="Değişiklikleri kaydet" onSave={saveProfile} />
+      <section className={`${cardClass} flex flex-col gap-3 text-sm`}>
+        <h2 className="text-lg font-medium">Yasal ve destek</h2>
+        <details>
+          <summary className="min-h-11 cursor-pointer font-medium">{LEGAL.aydinlatma}</summary>
+          <p className="mt-2 text-muted">{AYDINLATMA_METNI}</p>
+        </details>
+        <details>
+          <summary className="min-h-11 cursor-pointer font-medium">{LEGAL.kosullar}</summary>
+          <p className="mt-2 text-muted">{KULLANIM_METNI}</p>
+        </details>
+        <p className="text-muted">{SUPPORT.hint}</p>
+        <a className="min-h-11 text-accent-dark underline" href={`mailto:${SUPPORT.email}`}>
+          {SUPPORT.email}
+        </a>
+      </section>
       <div className="h-px bg-muted/20" />
       <button className={secondaryButtonClass} type="button" onClick={() => void onSignOut()}>
         Oturumu kapat
       </button>
       <FormNotice status={signOutStatus} />
-      <section className="flex flex-col gap-3 rounded-md border border-muted/25 bg-surface p-4">
-        <h2 className="text-lg font-medium">İtiraz / destek</h2>
+      <section className={`${cardClass} flex flex-col gap-3`}>
+        <h2 className="text-lg font-medium">{SUPPORT.title}</h2>
         <p className="text-sm text-muted">Kayıt uygulama içinde tutulur; yanıt e-posta ile değil destek kanalından.</p>
         <form
           className="flex flex-col gap-3"
@@ -96,7 +119,7 @@ export function ProfilePage() {
           </button>
         </form>
       </section>
-      <section className="flex flex-col gap-3 rounded-md border border-danger/30 bg-surface p-4">
+      <section className={`${cardClass} flex flex-col gap-3 border-danger/30`}>
         <h2 className="text-lg font-medium text-danger">Hesabı sil</h2>
         <p className="text-sm text-muted">
           Profil ve araç bilgisi anonimleşir, fotoğraflar silinmeye çalışılır. Jeton defteri yerel demoda

@@ -3,11 +3,7 @@ export const CONSENT_VERSIONS = {
   kullanim: '2026-12-1',
 } as const
 
-export const AYDINLATMA_METNI =
-  'E-posta, görünen ad, araç sınıfı ve kapı açma payı tercihin park eşleştirmesi için kullanılır. Konum ve fotoğraf yalnızca sen işlem yapınca alınır.'
-
-export const KULLANIM_METNI =
-  'Hizmeti gerçek park paylaşımı için kullan. Sahte ilan, sahte konum ve başkasının hesabı yasaktır. 18 yaşından küçükler kayıt olamaz.'
+export { AYDINLATMA_METNI, KULLANIM_METNI } from '@/lib/i18n/tr'
 
 export const VERI_KULLANIM_NOTU =
   'Profilde ad, araç sınıfı ve kapı payı tutulur. Jeton ve konum sonraki adımlarda eklenir. Yerel demoda veriler bu tarayıcıda veya kendi Supabase projenizde durur.'

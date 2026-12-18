@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buttonClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
-import { FormNotice } from '@/components/FormNotice'
+import { DurationLabel } from '@/components/DurationLabel'
+import { PermissionCallout } from '@/components/PermissionCallout'
+import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
+import { buttonClass, cardClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { ASYNC, NAV, PERMISSIONS, TRIP } from '@/lib/i18n/tr'
+import { useOnline } from '@/hooks/useOnline'
 import {
   DB_VEHICLE_CLASSES,
   DEFAULT_PIN,
@@ -57,7 +61,9 @@ export function SearchPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [mapBroken, setMapBroken] = useState(false)
-  const [locNote, setLocNote] = useState('Konum arama anında kullanılır; saklanmaz.')
+  const online = useOnline()
+  const [locNote, setLocNote] = useState('')
+  const [locDenied, setLocDenied] = useState(false)
   const [trip, setTrip] = useState<ActiveReservation | null>(null)
   const [mapApp, setMapApp] = useState<MapApp>(() => readMapApp())
   const [tripSecondsLeft, setTripSecondsLeft] = useState<number | null>(null)
@@ -143,6 +149,7 @@ export function SearchPage() {
   }, [trip])
 
   const applyMyLocation = useCallback(async () => {
+    setLocDenied(false)
     setLocNote('Konum alınıyor…')
     try {
       const fix = await requestShareFix()
@@ -150,7 +157,8 @@ export function SearchPage() {
       setLocNote('Konum yalnızca bu arama için kullanıldı.')
       scheduleSearch(0)
     } catch {
-      setLocNote('Konum alınamadı. Haritayı kaydırarak arayın.')
+      setLocDenied(true)
+      setLocNote('Haritayı kaydırarak aramaya devam edebilirsiniz.')
     }
   }, [scheduleSearch])
 
@@ -257,10 +265,20 @@ export function SearchPage() {
   const tripExpired = Boolean(trip && tripSecondsLeft !== null && tripSecondsLeft <= 0)
 
   return (
-    <Screen title="Harita">
-      <p className="text-sm text-muted">{locNote}</p>
+    <Screen title={NAV.harita}>
+      {!online ? <OfflineBar /> : null}
+      <PermissionCallout
+        title="Konum izni"
+        body={PERMISSIONS.locationWhy}
+        denied={locDenied ? PERMISSIONS.locationDenied : undefined}
+      />
+      {locNote ? (
+        <p className="text-sm text-muted" role="status">
+          {locNote}
+        </p>
+      ) : null}
       <label className="flex flex-col gap-1 text-sm">
-        Araç sınıfı
+        Arama için araç sınıfı
         <select
           className={fieldClass}
           value={vehicleClass}
@@ -282,18 +300,15 @@ export function SearchPage() {
       </button>
       <p className="text-xs text-muted">Adres arama: N/A - yerel/demo. Canlı güncelleme: aralıklı yenileme (Realtime yok).</p>
 
-      {status.kind === 'loading' && spots.length === 0 ? (
-        <p className="text-sm text-muted" role="status">
-          İlanlar yükleniyor…
-        </p>
-      ) : null}
-      {status.kind === 'error' ? <FormNotice status={status} /> : null}
+      {status.kind === 'loading' && spots.length === 0 ? <SkeletonBlock lines={4} /> : null}
+      {status.kind === 'error' ? <ErrorPanel message={status.message} /> : null}
 
       {trip ? (
-        <article className="flex flex-col gap-2 rounded-md border border-accent/40 bg-surface p-3">
-          <p className="text-sm font-medium">Yola çıktınız</p>
+        <article className={`${cardClass} flex flex-col gap-2 border-accent/35`}>
+          <p className="text-base font-semibold">{TRIP.heading}</p>
+          <p className="text-sm text-muted">{TRIP.noGuarantee}</p>
           <p className="text-xs text-muted">
-            Yer garanti değildir. Kilit:{' '}
+            Kilit süresi:{' '}
             {tripExpired
               ? 'süresi doldu'
               : tripSecondsLeft === null
@@ -398,21 +413,22 @@ export function SearchPage() {
       )}
 
       <div className="flex flex-col gap-2" role="list">
-        {spots.length === 0 && status.kind !== 'loading' ? (
-          <p className="text-sm text-muted">Bu alanda uygun açık ilan yok.</p>
-        ) : null}
+        {spots.length === 0 && status.kind !== 'loading' ? <EmptyState title={ASYNC.emptySpots} /> : null}
         {spots.map((spot) => (
           <button
             key={spot.id}
-            className={`min-h-11 rounded-md border px-3 py-2 text-left ${
-              spot.id === selectedId ? 'border-accent bg-surface' : 'border-muted/30 bg-canvas'
+            className={`min-h-11 rounded-2xl border px-3 py-2 text-left ${
+              spot.id === selectedId ? 'border-accent bg-surface shadow-sm' : 'border-muted/25 bg-surface'
             }`}
             type="button"
             role="listitem"
             onClick={() => setSelectedId(spot.id)}
           >
             <span className="font-medium">{VEHICLE_CLASS_LABELS[spot.vehicleClass]}</span>
-            <span className="text-muted"> · {Math.ceil(spot.remainingMinutes)} dk kaldı</span>
+            <span className="text-muted">
+              {' '}
+              · Kalan {Math.ceil(spot.remainingMinutes)} dk · Dolma {FILL_ETA_LABELS[spot.fillEtaMinutes]}
+            </span>
             <span className="block text-sm text-muted">
               {LENGTH_BAND_LABELS[spot.lengthBand]} · {formatDistance(spot.distanceM)}
             </span>
@@ -432,20 +448,25 @@ export function SearchPage() {
       ) : null}
 
       {selected ? (
-        <article className="flex flex-col gap-3 rounded-md border border-muted/30 bg-surface p-3">
+        <article
+          className={`${cardClass} fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-h-[50dvh] max-w-lg flex-col gap-3 overflow-y-auto shadow-lg`}
+        >
           {selected.photoUrl ? (
             <img
-              className="max-h-40 w-full rounded-md object-cover"
+              className="max-h-36 w-full rounded-2xl object-cover"
               src={selected.photoUrl}
               alt="Park yeri fotoğrafı"
             />
           ) : (
-            <div className="flex h-28 items-center justify-center rounded-md bg-canvas text-sm text-muted">Fotoğraf yok</div>
+            <div className="flex h-28 items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
+              Fotoğraf yok
+            </div>
           )}
-          <p className="text-sm">
-            Kalan süre: <strong>{Math.ceil(selected.remainingMinutes)} dk</strong> (
-            {FILL_ETA_LABELS[selected.fillEtaMinutes]} tahmini dolma)
-          </p>
+          <DurationLabel
+            remainingMinutes={selected.remainingMinutes}
+            fillEtaMinutes={selected.fillEtaMinutes}
+            fillEtaLabel={FILL_ETA_LABELS[selected.fillEtaMinutes]}
+          />
           <p className="text-sm text-muted">
             Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]} · Mesafe: {formatDistance(selected.distanceM)}
           </p>
@@ -453,7 +474,7 @@ export function SearchPage() {
             İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
             {formatAgeMinutes(selected.updatedAt, serverNowMs)}
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2">
             {session.user.id === selected.ownerId ? (
               <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
                 İlanı iptal et
@@ -468,6 +489,9 @@ export function SearchPage() {
                 </button>
               </>
             )}
+            <button className={secondaryButtonClass} type="button" onClick={() => setSelectedId(null)}>
+              Kartı kapat
+            </button>
           </div>
         </article>
       ) : null}

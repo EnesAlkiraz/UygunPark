@@ -17,7 +17,7 @@ export function FormNotice({ status }: { status: FormStatus }) {
     )
   }
   return (
-    <p role="status" className="text-sm text-accent">
+    <p role="status" className="text-sm text-accent-dark">
       {status.message}
     </p>
   )

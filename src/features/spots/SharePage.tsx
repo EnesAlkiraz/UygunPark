@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { PermissionCallout } from '@/components/PermissionCallout'
+import { EmptyState, OfflineBar, SuccessPanel } from '@/components/ui/AsyncPanels'
 import { FieldError, FormNotice } from '@/components/FormNotice'
-import { buttonClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { buttonClass, cardClass, dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { NAV, PERMISSIONS, ASYNC } from '@/lib/i18n/tr'
+import { useOnline } from '@/hooks/useOnline'
 import {
   DB_VEHICLE_CLASSES,
   DEFAULT_PIN,
@@ -34,7 +38,8 @@ export function SharePage() {
   const [accuracy, setAccuracy] = useState(demo ? 50 : 0)
   const [pinReady, setPinReady] = useState(demo)
   const [locNote, setLocNote] = useState(demo ? 'Demo: konum izni istenmez. Pini sürükleyin.' : '')
-  const [offline, setOffline] = useState(typeof navigator !== 'undefined' && navigator.onLine === false)
+  const online = useOnline()
+  const [locDenied, setLocDenied] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [spot, setSpot] = useState<SharedSpot | null>(null)
   const [status, setStatus] = useState<FormStatus>(idleStatus)
@@ -46,17 +51,6 @@ export function SharePage() {
     fillEtaMinutes: fillEta,
   })
   const busy = status.kind === 'loading'
-
-  useEffect(() => {
-    const on = () => setOffline(false)
-    const off = () => setOffline(true)
-    window.addEventListener('online', on)
-    window.addEventListener('offline', off)
-    return () => {
-      window.removeEventListener('online', on)
-      window.removeEventListener('offline', off)
-    }
-  }, [])
 
   useEffect(() => {
     return () => {
@@ -97,8 +91,8 @@ export function SharePage() {
       setStatus(errorStatus('Önce araç, uzunluk, süre ve fotoğraf gerekli.'))
       return
     }
-    if (!demo && offline) {
-      setStatus(errorStatus('Çevrimdışı. Bağlantı gelince tekrar deneyin.'))
+    if (!demo && !online) {
+      setStatus(errorStatus(ASYNC.offlineShare))
       return
     }
     if (!demo && !pinReady) {
@@ -119,6 +113,7 @@ export function SharePage() {
       } catch (error) {
         setSource('pin')
         setAccuracy(50)
+        setLocDenied(true)
         setLocNote(shareMessage(error))
       }
       setPinReady(true)
@@ -194,15 +189,12 @@ export function SharePage() {
   const submitLabel = failed ? 'Tekrar dene' : !demo && !pinReady ? 'Konumu al' : 'Paylaş'
 
   return (
-    <Screen title="Park yeri paylaş">
-      {offline ? (
-        <p role="status" className="text-sm text-muted">
-          {demo ? 'Çevrimdışı demo: ilan bu cihazda kalır.' : 'Çevrimdışı. Paylaşım beklemede.'}
-        </p>
-      ) : null}
+    <Screen title={NAV.paylas}>
+      {!online ? <OfflineBar message={demo ? 'Çevrimdışı demo: ilan bu cihazda kalır.' : ASYNC.offlineShare} /> : null}
+      <p className="text-sm text-muted">Adım 1–3: bilgiler · Adım 4: fotoğraf (kilitli) · Son: konum ve paylaş</p>
       <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
-        <fieldset className="flex flex-col gap-2" disabled={busy}>
-          <legend className="text-sm font-medium">Araç sınıfı</legend>
+        <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
+          <legend className="text-sm font-medium">1. Araç sınıfı</legend>
           {DB_VEHICLE_CLASSES.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -216,8 +208,8 @@ export function SharePage() {
             </label>
           ))}
         </fieldset>
-        <fieldset className="flex flex-col gap-2" disabled={busy}>
-          <legend className="text-sm font-medium">Uzunluk bandı</legend>
+        <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
+          <legend className="text-sm font-medium">2. Uzunluk bandı</legend>
           {LENGTH_BANDS.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -231,8 +223,8 @@ export function SharePage() {
             </label>
           ))}
         </fieldset>
-        <fieldset className="flex flex-col gap-2" disabled={busy}>
-          <legend className="text-sm font-medium">Tahmini dolma süresi</legend>
+        <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
+          <legend className="text-sm font-medium">3. Tahmini dolma süresi (metin etiket)</legend>
           {FILL_ETAS.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
               <input
@@ -246,8 +238,12 @@ export function SharePage() {
             </label>
           ))}
         </fieldset>
-        <fieldset className="flex flex-col gap-2" disabled={!unlocked || busy}>
-          <legend className="text-sm font-medium">Fotoğraf</legend>
+        <fieldset
+          className={`${cardClass} flex flex-col gap-2 ${unlocked ? '' : 'opacity-70'}`}
+          disabled={!unlocked || busy}
+        >
+          <legend className="text-sm font-medium">4. Fotoğraf {!unlocked ? '(kilitli)' : ''}</legend>
+          <PermissionCallout title="Kamera / galeri" body={PERMISSIONS.cameraWhy} />
           <p id="photo-rule" className="text-sm text-muted">
             Fotoğrafta kişi ve plaka olmasın.
           </p>
@@ -275,13 +271,20 @@ export function SharePage() {
               onChange={(event) => void onFile(event.target.files?.[0])}
             />
           </label>
-          {preview ? <img className="h-40 w-full rounded-md object-cover" src={preview} alt="Paylaşılacak park yeri" /> : null}
+          {preview ? (
+            <img className="h-40 w-full rounded-2xl object-cover" src={preview} alt="Paylaşılacak park yeri" />
+          ) : null}
           <button className={secondaryButtonClass} type="button" disabled={!spot || busy} onClick={() => void onReport()}>
             Bildir
           </button>
         </fieldset>
+        <PermissionCallout
+          title="Konum izni"
+          body={PERMISSIONS.locationWhy}
+          denied={locDenied ? PERMISSIONS.locationDenied : undefined}
+        />
         {pinReady ? (
-          <div className="flex flex-col gap-2">
+          <div className={`${cardClass} flex flex-col gap-2`}>
             <PinMap lat={lat} lng={lng} onMove={movePin} />
             {locNote ? (
               <p role="status" className="text-sm text-muted">
@@ -310,7 +313,7 @@ export function SharePage() {
             </label>
           </div>
         ) : (
-          <p className="text-sm text-muted">Konum, paylaşım düğmesine basınca istenir.</p>
+          <p className="text-sm text-muted">Konum, paylaş veya «Konumu al» ile istenir; reddedilirse pini elle ayarlayın.</p>
         )}
         <FormNotice status={status} />
         <button className={buttonClass} type="submit" disabled={busy || !unlocked || !photo}>
@@ -318,9 +321,13 @@ export function SharePage() {
         </button>
       </form>
       {spot ? (
-        <section className="flex flex-col gap-2" aria-live="polite">
+        <section className={`${cardClass} flex flex-col gap-2`} aria-live="polite">
           <h2 className="text-lg font-medium">{spot.status === 'open' ? 'Açık ilan' : 'İptal edilen ilan'}</h2>
-          <p className="text-sm text-muted">Jeton: {spot.tokensAwarded}. Fotoğraf ilanla eşlendi.</p>
+          {spot.status === 'open' ? (
+            <SuccessPanel message={`İlan açık. Jeton: ${spot.tokensAwarded}. Fotoğraf ilanla eşlendi.`} />
+          ) : (
+            <p className="text-sm text-muted">İlan kapatıldı.</p>
+          )}
           <button
             className={dangerButtonClass}
             type="button"
@@ -334,7 +341,7 @@ export function SharePage() {
           </button>
         </section>
       ) : (
-        <p className="text-sm text-muted">Henüz paylaşılmış ilan yok.</p>
+        <EmptyState title={ASYNC.emptyShare} />
       )}
     </Screen>
   )

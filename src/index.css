@@ -2,11 +2,12 @@
 
 @theme {
   --font-sans: 'Segoe UI', system-ui, sans-serif;
-  --color-canvas: #f4f7f6;
+  --color-canvas: #f7f8fa;
   --color-surface: #ffffff;
-  --color-ink: #14221f;
-  --color-muted: #5c6f6a;
-  --color-accent: #0f766e;
+  --color-ink: #111827;
+  --color-muted: #6b7280;
+  --color-accent: #10b981;
+  --color-accent-dark: #059669;
   --color-danger: #b42318;
 }
 
