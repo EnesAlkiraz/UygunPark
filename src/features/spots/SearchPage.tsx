@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { dangerButtonClass, fieldClass, Screen, secondaryButtonClass } from '@/components/Screen'
+import { FormNotice } from '@/components/FormNotice'
+import {
+  DB_VEHICLE_CLASSES,
+  DEFAULT_PIN,
+  FILL_ETA_LABELS,
+  LENGTH_BAND_LABELS,
+  VEHICLE_CLASS_LABELS,
+} from '@/features/spots/constants'
+import { requestShareFix } from '@/features/spots/location'
+import { SpotMap } from '@/features/spots/SpotMap'
+import {
+  DEFAULT_RADIUS_M,
+  formatAgeMinutes,
+  formatDistance,
+  POLL_MS,
+  SEARCH_LIMIT,
+  type MapBounds,
+  type RankedSpot,
+} from '@/features/spots/searchLogic'
+import { cancelSpot, reportSpot } from '@/features/spots/spotService'
+import { searchSpots } from '@/features/spots/searchService'
+import { toDbVehicle } from '@/features/profile/vehicle'
+import { useAuth } from '@/hooks/useAuth'
+import { errorStatus, idleStatus, loadingStatus, type FormStatus } from '@/lib/formStatus'
+import type { DbVehicleClass } from '@/types'
+
+export function SearchPage() {
+  const { session, profile } = useAuth()
+  const profileVehicle: DbVehicleClass = profile?.vehicleClass
+    ? toDbVehicle(profile.vehicleClass).vehicle_class
+    : 'car'
+  const [vehicleOverride, setVehicleOverride] = useState<DbVehicleClass | null>(null)
+  const vehicleClass = vehicleOverride ?? profileVehicle
+  const [center, setCenter] = useState(DEFAULT_PIN)
+  const [bounds, setBounds] = useState<MapBounds>({
+    south: DEFAULT_PIN.lat - 0.02,
+    west: DEFAULT_PIN.lng - 0.02,
+    north: DEFAULT_PIN.lat + 0.02,
+    east: DEFAULT_PIN.lng + 0.02,
+  })
+  const [spots, setSpots] = useState<RankedSpot[]>([])
+  const [total, setTotal] = useState(0)
+  const [serverNowMs, setServerNowMs] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [status, setStatus] = useState<FormStatus>(idleStatus)
+  const [mapBroken, setMapBroken] = useState(false)
+  const [locNote, setLocNote] = useState('Konum arama anında kullanılır; saklanmaz.')
+  const abortRef = useRef<AbortController | null>(null)
+  const debounceRef = useRef<number | null>(null)
+
+  const selected = useMemo(
+    () => spots.find((spot) => spot.id === selectedId) ?? null,
+    [spots, selectedId],
+  )
+
+  const runSearch = useCallback(
+    async (nextOffset: number) => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      setStatus(loadingStatus)
+      try {
+        const result = await searchSpots(
+          {
+            vehicleClass,
+            bounds,
+            centerLat: center.lat,
+            centerLng: center.lng,
+            radiusM: DEFAULT_RADIUS_M,
+            limit: SEARCH_LIMIT,
+            offset: nextOffset,
+          },
+          controller.signal,
+        )
+        setSpots((prev) => (nextOffset === 0 ? result.items : [...prev, ...result.items]))
+        setTotal(result.total)
+        setServerNowMs(result.serverNowMs)
+        setStatus(idleStatus)
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setStatus(errorStatus(error instanceof Error ? error.message : 'Arama başarısız.'))
+      }
+    },
+    [bounds, center.lat, center.lng, vehicleClass],
+  )
+
+  const scheduleSearch = useCallback(
+    (nextOffset = 0) => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current)
+      debounceRef.current = window.setTimeout(() => {
+        void runSearch(nextOffset)
+      }, 400)
+    },
+    [runSearch],
+  )
+
+  useEffect(() => {
+    scheduleSearch(0)
+    return () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current)
+      abortRef.current?.abort()
+    }
+  }, [scheduleSearch])
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      void runSearch(0)
+    }, POLL_MS)
+    return () => window.clearInterval(id)
+  }, [runSearch])
+
+  const applyMyLocation = useCallback(async () => {
+    setLocNote('Konum alınıyor…')
+    try {
+      const fix = await requestShareFix()
+      setCenter({ lat: fix.lat, lng: fix.lng })
+      setLocNote('Konum yalnızca bu arama için kullanıldı.')
+      scheduleSearch(0)
+    } catch {
+      setLocNote('Konum alınamadı. Haritayı kaydırarak arayın.')
+    }
+  }, [scheduleSearch])
+
+  const onCancel = useCallback(
+    async (spot: RankedSpot) => {
+      if (!session || spot.ownerId !== session.user.id) return
+      setStatus(loadingStatus)
+      try {
+        await cancelSpot(session.user.id, spot.id, spot.photoPath)
+        scheduleSearch(0)
+        setSelectedId(null)
+        setStatus(idleStatus)
+      } catch (error) {
+        setStatus(errorStatus(error instanceof Error ? error.message : 'İptal edilemedi.'))
+      }
+    },
+    [scheduleSearch, session],
+  )
+
+  const onReport = useCallback(
+    async (spot: RankedSpot) => {
+      if (!session) return
+      setStatus(loadingStatus)
+      try {
+        await reportSpot(session.user.id, spot.id)
+        scheduleSearch(0)
+        setStatus(idleStatus)
+      } catch (error) {
+        setStatus(errorStatus(error instanceof Error ? error.message : 'Bildirilemedi.'))
+      }
+    },
+    [scheduleSearch, session],
+  )
+
+  if (!session) return null
+
+  return (
+    <Screen title="Harita">
+      <p className="text-sm text-muted">{locNote}</p>
+      <label className="flex flex-col gap-1 text-sm">
+        Araç sınıfı
+        <select
+          className={fieldClass}
+          value={vehicleClass}
+          onChange={(event) => {
+            setVehicleOverride(event.target.value as DbVehicleClass)
+            setSelectedId(null)
+            scheduleSearch(0)
+          }}
+        >
+          {DB_VEHICLE_CLASSES.map((value) => (
+            <option key={value} value={value}>
+              {VEHICLE_CLASS_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className={secondaryButtonClass} type="button" onClick={() => void applyMyLocation()}>
+        Konumumu kullan
+      </button>
+      <p className="text-xs text-muted">Adres arama: N/A - yerel/demo. Canlı güncelleme: aralıklı yenileme (Realtime yok).</p>
+
+      {status.kind === 'loading' && spots.length === 0 ? (
+        <p className="text-sm text-muted" role="status">
+          İlanlar yükleniyor…
+        </p>
+      ) : null}
+      {status.kind === 'error' ? <FormNotice status={status} /> : null}
+
+      {!mapBroken ? (
+        <SpotMap
+          centerLat={center.lat}
+          centerLng={center.lng}
+          spots={spots}
+          selectedId={selectedId}
+          onBoundsChange={(next) => {
+            setBounds(next)
+            scheduleSearch(0)
+          }}
+          onSelect={setSelectedId}
+          onMapError={() => setMapBroken(true)}
+        />
+      ) : (
+        <p className="text-sm text-muted">Harita yüklenemedi; liste görünümü.</p>
+      )}
+
+      <div className="flex flex-col gap-2" role="list">
+        {spots.length === 0 && status.kind !== 'loading' ? (
+          <p className="text-sm text-muted">Bu alanda uygun açık ilan yok.</p>
+        ) : null}
+        {spots.map((spot) => (
+          <button
+            key={spot.id}
+            className={`min-h-11 rounded-md border px-3 py-2 text-left ${
+              spot.id === selectedId ? 'border-accent bg-surface' : 'border-muted/30 bg-canvas'
+            }`}
+            type="button"
+            role="listitem"
+            onClick={() => setSelectedId(spot.id)}
+          >
+            <span className="font-medium">{VEHICLE_CLASS_LABELS[spot.vehicleClass]}</span>
+            <span className="text-muted"> · {Math.ceil(spot.remainingMinutes)} dk kaldı</span>
+            <span className="block text-sm text-muted">
+              {LENGTH_BAND_LABELS[spot.lengthBand]} · {formatDistance(spot.distanceM)}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {total > spots.length ? (
+        <button
+          className={secondaryButtonClass}
+          type="button"
+          disabled={status.kind === 'loading'}
+          onClick={() => void runSearch(spots.length)}
+        >
+          Daha fazla ({spots.length}/{total})
+        </button>
+      ) : null}
+
+      {selected ? (
+        <article className="flex flex-col gap-3 rounded-md border border-muted/30 bg-surface p-3">
+          {selected.photoUrl ? (
+            <img
+              className="max-h-40 w-full rounded-md object-cover"
+              src={selected.photoUrl}
+              alt="Park yeri fotoğrafı"
+            />
+          ) : (
+            <div className="flex h-28 items-center justify-center rounded-md bg-canvas text-sm text-muted">Fotoğraf yok</div>
+          )}
+          <p className="text-sm">
+            Kalan süre: <strong>{Math.ceil(selected.remainingMinutes)} dk</strong> (
+            {FILL_ETA_LABELS[selected.fillEtaMinutes]} tahmini dolma)
+          </p>
+          <p className="text-sm text-muted">
+            Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]} · Mesafe: {formatDistance(selected.distanceM)}
+          </p>
+          <p className="text-xs text-muted">
+            İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
+            {formatAgeMinutes(selected.updatedAt, serverNowMs)}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {session.user.id === selected.ownerId ? (
+              <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
+                İlanı iptal et
+              </button>
+            ) : (
+              <button className={secondaryButtonClass} type="button" onClick={() => void onReport(selected)}>
+                Bildir
+              </button>
+            )}
+          </div>
+        </article>
+      ) : null}
+    </Screen>
+  )
+}

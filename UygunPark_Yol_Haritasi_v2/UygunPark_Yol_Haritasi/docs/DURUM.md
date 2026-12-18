@@ -1,5 +1,5 @@
 # Durum
-- Faz 04: adımlı paylaşım, kilitli fotoğraf, canvas EXIF temizliği, demo pin / GPS.
-- İlan `open`; paylaşımda jeton yok. Idempotency, cooldown, rapor, iptal, yükleme temizliği.
-- Edge Function EXIF ve iPhone HEIC/yön: N/A - yerel/demo. Yeni SQL çalıştırılmadı.
-- `npm run check` geçti. Sonraki: faz 05.
+- Faz 05: Leaflet/OSM harita (`/harita`), süre renkli pinler, araç filtresi, mesafe sırası, alt kart, liste yedeği.
+- Demo: boşsa örnek ilanlar; `.env` doluysa `search_open_parking_spots` RPC (migration dosyası hazır, uzakta uygulanmalı).
+- Polling 30 sn; Realtime yok. Adres arama N/A - yerel/demo.
+- `leaflet` eklendi. `npm run check` geçti.

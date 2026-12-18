@@ -18,6 +18,9 @@ export function HomePage() {
       {demo ? <p className="text-sm text-muted">SMTP, CAPTCHA ve PWA e-posta dönüşü: N/A - yerel/demo.</p> : null}
       {session ? (
         <div className="flex gap-4">
+          <Link className="min-h-11 content-center text-accent underline" to="/harita">
+            Haritada ara
+          </Link>
           <Link className="min-h-11 content-center text-accent underline" to="/paylas">
             Park yeri paylaş
           </Link>

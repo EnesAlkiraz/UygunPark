@@ -14,6 +14,7 @@
 -- ALLOW consents_insert_own | kendi onay kaydini ekler
 -- DENY user_roles_reject_client_write | istemci rol yazamaz
 -- ALLOW create_parking_spot | oturumlu kullanici ilan RPC calistirir
+-- ALLOW search_open_parking_spots | oturumlu kullanici harita aramasi
 -- DENY revoke all on function public.%I(%s) from public, anon, authenticated | anon execute alamaz
 -- DENY kendi ilanini kilitleyemez | sahip kendi ilanini kilitleyemez
 -- DENY istek sınırı aşıldı | RPC hiz siniri

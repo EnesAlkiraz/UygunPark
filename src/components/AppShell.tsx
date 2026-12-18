@@ -15,6 +15,9 @@ export function AppShell() {
           {loading ? <span className="text-muted">…</span> : null}
           {session ? (
             <>
+              <Link className="min-h-11 content-center text-accent underline" to="/harita">
+                Harita
+              </Link>
               <Link className="min-h-11 content-center text-accent underline" to="/paylas">
                 Paylaş
               </Link>

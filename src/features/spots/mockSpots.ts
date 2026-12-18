@@ -1,4 +1,4 @@
-import { SIGNED_URL_SECONDS } from '@/features/spots/constants'
+import { DEFAULT_PIN, SIGNED_URL_SECONDS } from '@/features/spots/constants'
 import { encodedPhotoIssue } from '@/features/spots/photo'
 import { publishBlock, shareFieldsSchema } from '@/features/spots/rules'
 import type { DbLengthBand, DbVehicleClass } from '@/types'
@@ -190,6 +190,85 @@ export async function cancelDemoSpot(userId: string, spotId: string): Promise<Sh
   blobs.delete(spot.photoPath)
   persist()
   return next
+}
+
+export function listDemoSpotsForSearch(): SharedSpot[] {
+  hydrate()
+  return spots.filter((spot) => spot.status === 'open')
+}
+
+const DEMO_PHOTO_DATA_URL =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEA8QEA8QDw8QDw8PDw8PDw8QFREWFhURFxUYHSggGBolGxUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGxAQGy0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAEBQb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGwP//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z'
+
+export function ensureDemoSearchSeed(now = Date.now()): void {
+  hydrate()
+  if (spots.some((spot) => spot.status === 'open')) return
+  const base = DEFAULT_PIN
+  const samples: Array<{
+    id: string
+    ownerId: string
+    lat: number
+    lng: number
+    vehicleClass: DbVehicleClass
+    lengthBand: DbLengthBand
+    fillEtaMinutes: FillEta
+    ageMin: number
+  }> = [
+    {
+      id: 'demo-seed-car',
+      ownerId: 'demo-owner-car',
+      lat: base.lat + 0.003,
+      lng: base.lng + 0.002,
+      vehicleClass: 'car',
+      lengthBand: 'm_4_to_4_5',
+      fillEtaMinutes: 15,
+      ageMin: 2,
+    },
+    {
+      id: 'demo-seed-suv',
+      ownerId: 'demo-owner-suv',
+      lat: base.lat - 0.002,
+      lng: base.lng + 0.004,
+      vehicleClass: 'suv',
+      lengthBand: 'gt_4_5',
+      fillEtaMinutes: 10,
+      ageMin: 3,
+    },
+    {
+      id: 'demo-seed-moto',
+      ownerId: 'demo-owner-moto',
+      lat: base.lat + 0.001,
+      lng: base.lng - 0.003,
+      vehicleClass: 'motorcycle',
+      lengthBand: 'lt_4m',
+      fillEtaMinutes: 5,
+      ageMin: 4.5,
+    },
+  ]
+  const next: SharedSpot[] = samples.map((sample) => {
+    const createdAt = new Date(now - sample.ageMin * 60_000).toISOString()
+    const path = `${sample.ownerId}/${sample.id}.jpg`
+    const signed = signDemoUrl(path, now)
+    return {
+      id: sample.id,
+      ownerId: sample.ownerId,
+      status: 'open',
+      lat: sample.lat,
+      lng: sample.lng,
+      accuracyM: 25,
+      fillEtaMinutes: sample.fillEtaMinutes,
+      vehicleClass: sample.vehicleClass,
+      lengthBand: sample.lengthBand,
+      photoPath: path,
+      signedUrl: DEMO_PHOTO_DATA_URL,
+      signedUntil: signed.signedUntil,
+      tokensAwarded: 0,
+      createdAt,
+      idempotencyKey: sample.id,
+    }
+  })
+  spots = [...spots, ...next]
+  persist()
 }
 
 export async function reportDemoSpot(userId: string, spotId: string, idempotencyKey: string): Promise<{ ok: true }> {
