@@ -1,5 +1,5 @@
 /* UygunPark — yalnızca uygulama kabuğu; hassas / canlı / tile verisi önbelleğe alınmaz. */
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 const SHELL_CACHE = `uygunpark-shell-v${CACHE_VERSION}`
 
 const PRECACHE_URLS = [

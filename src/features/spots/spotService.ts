@@ -102,10 +102,16 @@ export async function cancelSpot(userId: string, spotId: string, path: string): 
   if (ownedPhoto(userId, path)) await supabase.storage.from('spot-photos').remove([path])
 }
 
-export async function reportInvalidSpot(userId: string, spotId: string): Promise<void> {
+const PHOTO_REPORTS_KEY = 'uygunpark.demo.photoReports'
+
+export async function reportInvalidSpot(
+  userId: string,
+  spotId: string,
+  extra?: { reason?: string; note?: string },
+): Promise<void> {
   const idempotencyKey = crypto.randomUUID()
   if (isDemoMode()) {
-    await reportDemoSpot(userId, spotId, idempotencyKey, 'invalid')
+    await reportDemoSpot(userId, spotId, idempotencyKey, 'invalid', extra)
     return
   }
   const supabase = getSupabaseClient()
@@ -118,6 +124,33 @@ export async function reportInvalidSpot(userId: string, spotId: string): Promise
   if (error) throw new Error(error.message)
 }
 
-export async function reportSpot(userId: string, spotId: string): Promise<void> {
-  await reportInvalidSpot(userId, spotId)
+export async function reportSpot(
+  userId: string,
+  spotId: string,
+  extra?: { reason?: string; note?: string },
+): Promise<void> {
+  await reportInvalidSpot(userId, spotId, extra)
+}
+
+export function saveLocalPhotoReport(input: {
+  userId: string
+  reason: string
+  note: string
+}): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const raw = localStorage.getItem(PHOTO_REPORTS_KEY)
+    const rows = raw ? (JSON.parse(raw) as unknown[]) : []
+    const next = Array.isArray(rows) ? rows : []
+    next.push({
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      reason: input.reason,
+      note: input.note,
+      createdAt: new Date().toISOString(),
+    })
+    localStorage.setItem(PHOTO_REPORTS_KEY, JSON.stringify(next))
+  } catch {
+    throw new Error('Bildirim kaydedilemedi.')
+  }
 }

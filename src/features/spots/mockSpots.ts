@@ -41,6 +41,8 @@ type ReportRow = {
   spotId: string
   reporterId: string
   idempotencyKey: string
+  reason?: string
+  note?: string
 }
 
 const SPOTS_KEY = 'uygunpark.demo.spots'
@@ -214,8 +216,53 @@ export function setDemoSpotStatus(
 const DEMO_PHOTO_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEA8QEA8QDw8QDw8PDw8PDw8QFREWFhURFxUYHSggGBolGxUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGxAQGy0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAEBQb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGwP//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z'
 
+const DEMO_SEED_IDS = ['demo-seed-car', 'demo-seed-suv', 'demo-seed-moto'] as const
+
+function isDemoSeed(spot: SharedSpot): boolean {
+  return (DEMO_SEED_IDS as readonly string[]).includes(spot.id)
+}
+
+function seedOffsets(): Array<{ id: (typeof DEMO_SEED_IDS)[number]; dLat: number; dLng: number }> {
+  return [
+    { id: 'demo-seed-car', dLat: 0.003, dLng: 0.002 },
+    { id: 'demo-seed-suv', dLat: -0.002, dLng: 0.004 },
+    { id: 'demo-seed-moto', dLat: 0.001, dLng: -0.003 },
+  ]
+}
+
+export function relocateDemoSeedsNear(lat: number, lng: number): void {
+  hydrate()
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+  const offsets = seedOffsets()
+  spots = spots.map((spot) => {
+    const offset = offsets.find((item) => item.id === spot.id)
+    if (!offset) return spot
+    return { ...spot, lat: lat + offset.dLat, lng: lng + offset.dLng }
+  })
+  persist()
+}
+
+export function refreshExpiredDemoSeeds(now = Date.now()): void {
+  hydrate()
+  let changed = false
+  spots = spots.map((spot) => {
+    if (!isDemoSeed(spot) || spot.status !== 'open') return spot
+    const ageMin = (now - Date.parse(spot.createdAt)) / 60_000
+    if (ageMin < spot.fillEtaMinutes - 1) return spot
+    changed = true
+    return { ...spot, createdAt: new Date(now - 90_000).toISOString() }
+  })
+  if (changed) persist()
+}
+
+export function listDemoSpotsByOwner(userId: string): SharedSpot[] {
+  hydrate()
+  return spots.filter((spot) => spot.ownerId === userId)
+}
+
 export function ensureDemoSearchSeed(now = Date.now()): void {
   hydrate()
+  refreshExpiredDemoSeeds(now)
   if (spots.some((spot) => spot.status === 'open')) return
   const base = DEFAULT_PIN
   const samples: Array<{
@@ -290,6 +337,7 @@ export async function reportDemoSpot(
   spotId: string,
   idempotencyKey: string,
   kind: 'invalid' | 'gone' | 'still_there' = 'invalid',
+  extra?: { reason?: string; note?: string },
 ): Promise<{ ok: true }> {
   hydrate()
   const spot = spots.find((item) => item.id === spotId)
@@ -297,7 +345,10 @@ export async function reportDemoSpot(
   const replay = reports.find((item) => item.reporterId === userId && item.idempotencyKey === idempotencyKey)
   if (replay) return { ok: true }
   if (!reports.some((item) => item.spotId === spotId && item.reporterId === userId)) {
-    reports = [...reports, { spotId, reporterId: userId, idempotencyKey }]
+    reports = [
+      ...reports,
+      { spotId, reporterId: userId, idempotencyKey, reason: extra?.reason, note: extra?.note },
+    ]
   }
   if (kind === 'invalid') {
     const distinct = new Set(

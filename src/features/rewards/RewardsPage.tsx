@@ -35,6 +35,7 @@ export function RewardsPage() {
   const [ledger, setLedger] = useState<LedgerItem[]>([])
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [couponCode, setCouponCode] = useState<string | null>(null)
+  const [panel, setPanel] = useState<'none' | 'coupon' | 'transfer'>('none')
   const online = useOnline()
   const initialLoading = balance === null && status.kind === 'idle'
 
@@ -98,13 +99,36 @@ export function RewardsPage() {
         <Link className={`${secondaryButtonClass} px-2 text-center text-xs sm:text-sm`} to="/paylas">
           Jeton kazan
         </Link>
-        <button className={`${secondaryButtonClass} px-2 text-xs sm:text-sm`} type="button" disabled>
+        <button
+          className={`${secondaryButtonClass} px-2 text-xs sm:text-sm`}
+          type="button"
+          onClick={() => setPanel((current) => (current === 'coupon' ? 'none' : 'coupon'))}
+        >
           Kupon
         </button>
-        <button className={`${secondaryButtonClass} px-2 text-xs sm:text-sm`} type="button" disabled>
+        <button
+          className={`${secondaryButtonClass} px-2 text-xs sm:text-sm`}
+          type="button"
+          onClick={() => setPanel((current) => (current === 'transfer' ? 'none' : 'transfer'))}
+        >
           Transfer
         </button>
       </div>
+
+      {panel === 'coupon' ? (
+        <section className={`${cardClass} text-sm`} role="status">
+          {couponCode ? (
+            <p className="font-mono">Son kupon kodu: {couponCode}</p>
+          ) : (
+            <p className="text-muted">Henüz kupon yok. Katalogdan bir ödül kullanınca kod burada görünür.</p>
+          )}
+        </section>
+      ) : null}
+      {panel === 'transfer' ? (
+        <section className={`${cardClass} text-sm text-muted`} role="status">
+          Jeton transferi bu sürümde kapalı. Jetonlar paylaşım, varış ve ödül kataloğu ile kullanılır.
+        </section>
+      ) : null}
 
       {initialLoading ? <SkeletonBlock /> : null}
       <FormNotice status={status} />

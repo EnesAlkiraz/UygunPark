@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DurationLabel } from '@/components/DurationLabel'
+import { FormNotice } from '@/components/FormNotice'
 import { PermissionCallout } from '@/components/PermissionCallout'
+import { ReportDialog } from '@/components/ReportDialog'
 import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
 import {
   buttonClass,
@@ -21,7 +23,7 @@ import {
   LENGTH_BAND_LABELS,
   VEHICLE_CLASS_LABELS,
 } from '@/features/spots/constants'
-import { requestShareFix } from '@/features/spots/location'
+import { formatCoord, locationUserMessage, requestUiFix } from '@/features/spots/location'
 import { SpotMap } from '@/features/spots/SpotMap'
 import {
   DEFAULT_RADIUS_M,
@@ -44,10 +46,10 @@ import {
   type ActiveReservation,
 } from '@/features/spots/reservationService'
 import { cancelSpot, reportInvalidSpot } from '@/features/spots/spotService'
-import { searchSpots } from '@/features/spots/searchService'
+import { prepareDemoSearchAround, searchSpots } from '@/features/spots/searchService'
 import { toDbVehicle } from '@/features/profile/vehicle'
 import { useAuth } from '@/hooks/useAuth'
-import { errorStatus, idleStatus, loadingStatus, type FormStatus } from '@/lib/formStatus'
+import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import type { DbVehicleClass } from '@/types'
 
 function profileInitials(name: string | null | undefined, email: string): string {
@@ -82,6 +84,11 @@ export function SearchPage() {
   const online = useOnline()
   const [locNote, setLocNote] = useState('')
   const [locDenied, setLocDenied] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [userFix, setUserFix] = useState<{ lat: number; lng: number } | null>(null)
+  const [locateNonce, setLocateNonce] = useState(0)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportBusy, setReportBusy] = useState(false)
   const [trip, setTrip] = useState<ActiveReservation | null>(null)
   const [mapApp, setMapApp] = useState<MapApp>(() => readMapApp())
   const [tripSecondsLeft, setTripSecondsLeft] = useState<number | null>(null)
@@ -177,15 +184,31 @@ export function SearchPage() {
 
   const applyMyLocation = useCallback(async () => {
     setLocDenied(false)
+    setLocating(true)
     setLocNote('Konum alınıyor…')
     try {
-      const fix = await requestShareFix()
+      const fix = await requestUiFix()
+      setUserFix({ lat: fix.lat, lng: fix.lng })
       setCenter({ lat: fix.lat, lng: fix.lng })
-      setLocNote('Konum yalnızca bu arama için kullanıldı.')
+      setBounds({
+        south: fix.lat - 0.02,
+        west: fix.lng - 0.02,
+        north: fix.lat + 0.02,
+        east: fix.lng + 0.02,
+      })
+      setLocateNonce((value) => value + 1)
+      prepareDemoSearchAround(fix.lat, fix.lng)
+      setLocNote(
+        fix.source === 'lastKnown'
+          ? `Canlı konum alınamadı; son bilinen konum kullanıldı (${formatCoord(fix.lat, fix.lng)}).`
+          : `Konum bulundu (${formatCoord(fix.lat, fix.lng)}). Mavi nokta sizin yerinizi gösterir.`,
+      )
       scheduleSearch(0)
-    } catch {
+    } catch (error) {
       setLocDenied(true)
-      setLocNote('Haritayı kaydırarak aramaya devam edebilirsiniz.')
+      setLocNote(locationUserMessage(error))
+    } finally {
+      setLocating(false)
     }
   }, [scheduleSearch])
 
@@ -206,15 +229,20 @@ export function SearchPage() {
   )
 
   const onReport = useCallback(
-    async (spot: RankedSpot) => {
+    async (spot: RankedSpot, extra?: { reason?: string; note?: string }) => {
       if (!session) return
+      setReportBusy(true)
       setStatus(loadingStatus)
       try {
-        await reportInvalidSpot(session.user.id, spot.id)
+        await reportInvalidSpot(session.user.id, spot.id, extra)
+        setReportOpen(false)
         scheduleSearch(0)
-        setStatus(idleStatus)
+        setStatus(successStatus('Bildiriminiz alındı. Teşekkürler.'))
       } catch (error) {
         setStatus(errorStatus(error instanceof Error ? error.message : 'Bildirilemedi.'))
+        throw error
+      } finally {
+        setReportBusy(false)
       }
     },
     [scheduleSearch, session],
@@ -324,10 +352,11 @@ export function SearchPage() {
             />
             <button
               type="button"
-              className="min-h-11 shrink-0 rounded-r-2xl border border-slate-200 bg-mint px-3 text-xs font-semibold text-accent-dark active:scale-95"
+              className="min-h-11 shrink-0 rounded-r-2xl border border-slate-200 bg-mint px-3 text-xs font-semibold text-accent-dark active:scale-95 disabled:opacity-60"
+              disabled={locating}
               onClick={() => void applyMyLocation()}
             >
-              Konumum
+              {locating ? 'Alınıyor…' : 'Konumum'}
             </button>
           </div>
           <select
@@ -368,6 +397,11 @@ export function SearchPage() {
         {status.kind === 'error' ? (
           <div className="px-4 py-3">
             <ErrorPanel message={status.message} />
+          </div>
+        ) : null}
+        {status.kind === 'success' ? (
+          <div className="px-4">
+            <FormNotice status={status} />
           </div>
         ) : null}
 
@@ -469,6 +503,9 @@ export function SearchPage() {
             centerLng={center.lng}
             spots={filteredSpots}
             selectedId={selectedId}
+            userLat={userFix?.lat ?? null}
+            userLng={userFix?.lng ?? null}
+            locateNonce={locateNonce}
             onBoundsChange={(next) => {
               setBounds(next)
               scheduleSearch(0)
@@ -519,18 +556,18 @@ export function SearchPage() {
 
         {selected ? (
           <article
-            className={`${cardClass} fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-h-[50dvh] max-w-lg flex-col gap-3 overflow-y-auto shadow-lg`}
+            className={`${cardClass} fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-h-[min(58dvh,28rem)] max-w-lg flex-col gap-3 overflow-y-auto shadow-lg`}
           >
             {selected.photoUrl ? (
               <img
-                className="max-h-36 w-full rounded-2xl object-cover"
+                className="max-h-24 w-full rounded-2xl object-cover"
                 src={selected.photoUrl}
                 alt="Park yeri fotoğrafı"
                 loading="lazy"
                 decoding="async"
               />
             ) : (
-              <div className="flex h-28 items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
+              <div className="flex h-20 items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
                 Fotoğraf yok
               </div>
             )}
@@ -546,7 +583,19 @@ export function SearchPage() {
               İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
               {formatAgeMinutes(selected.updatedAt, serverNowMs)}
             </p>
+            <p className="text-xs text-muted">Konum: {formatCoord(selected.lat, selected.lng)}</p>
             <div className="flex flex-col gap-2">
+              <a
+                className={`${buttonClass} text-center`}
+                href={directionsUrl('google', selected.lat, selected.lng)}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Konuma git
+              </a>
+              <Link className={`${secondaryButtonClass} text-center`} to={`/ilan/${selected.id}`}>
+                İlan detayı
+              </Link>
               {session.user.id === selected.ownerId ? (
                 <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
                   İlanı iptal et
@@ -556,8 +605,8 @@ export function SearchPage() {
                   <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
                     Yola çık
                   </button>
-                  <button className={secondaryButtonClass} type="button" onClick={() => void onReport(selected)}>
-                    Yanlış / boş değil
+                  <button className={secondaryButtonClass} type="button" onClick={() => setReportOpen(true)}>
+                    Bildir
                   </button>
                 </>
               )}
@@ -566,6 +615,15 @@ export function SearchPage() {
               </button>
             </div>
           </article>
+        ) : null}
+        {selected && reportOpen ? (
+          <ReportDialog
+            busy={reportBusy}
+            onClose={() => setReportOpen(false)}
+            onSubmit={async ({ reason, note }) => {
+              await onReport(selected, { reason, note })
+            }}
+          />
         ) : null}
       </div>
     </Screen>

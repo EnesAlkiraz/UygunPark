@@ -18,10 +18,15 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
   const onMoveRef = useRef(onMove)
+  const posRef = useRef({ lat, lng })
 
   useEffect(() => {
     onMoveRef.current = onMove
   }, [onMove])
+
+  useEffect(() => {
+    posRef.current = { lat, lng }
+  }, [lat, lng])
 
   useEffect(() => {
     let cancelled = false
@@ -31,8 +36,9 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
         await import('leaflet/dist/leaflet.css')
         if (cancelled || !hostRef.current || mapRef.current) return
 
+        const start = posRef.current
         const map = leaflet.map(hostRef.current, {
-          center: [lat, lng],
+          center: [start.lat, start.lng],
           zoom: 16,
           zoomControl: true,
         })
@@ -44,7 +50,7 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
           .addTo(map)
 
         const marker = leaflet
-          .marker([lat, lng], { draggable: true, icon: dragPinDivIcon(leaflet) })
+          .marker([start.lat, start.lng], { draggable: true, icon: dragPinDivIcon(leaflet) })
           .addTo(map)
         marker.on('dragend', () => {
           const pos = marker.getLatLng()
@@ -67,27 +73,25 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
       mapRef.current = null
       markerRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     const marker = markerRef.current
-    if (!marker || !Number.isFinite(lat) || !Number.isFinite(lng)) return
-    const current = marker.getLatLng()
-    if (Math.abs(current.lat - lat) > 1e-7 || Math.abs(current.lng - lng) > 1e-7) {
-      marker.setLatLng([lat, lng])
-    }
-  }, [lat, lng])
-
-  useEffect(() => {
     const map = mapRef.current
-    if (!map || recenterKey <= 0) return
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
-    map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true })
-    window.requestAnimationFrame(() => {
-      map.invalidateSize()
-    })
-  }, [recenterKey, lat, lng])
+    if (marker) {
+      const current = marker.getLatLng()
+      if (Math.abs(current.lat - lat) > 1e-7 || Math.abs(current.lng - lng) > 1e-7) {
+        marker.setLatLng([lat, lng])
+      }
+    }
+    if (map && recenterKey > 0) {
+      map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true })
+      window.requestAnimationFrame(() => {
+        map.invalidateSize()
+      })
+    }
+  }, [lat, lng, recenterKey])
 
   return (
     <div className="flex flex-col gap-2">
@@ -105,7 +109,7 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
             disabled={locating}
             onClick={() => void onLocate()}
           >
-            {locating ? 'Konum alınıyor…' : 'Konumuma git'}
+            {locating ? 'Konum alınıyor…' : 'Pini konuma taşı'}
           </button>
         ) : null}
       </div>

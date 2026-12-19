@@ -2,7 +2,9 @@ import { isDemoMode } from '@/features/auth/authService'
 import { SIGNED_URL_SECONDS } from '@/features/spots/constants'
 import {
   ensureDemoSearchSeed,
+  findDemoSpot,
   listDemoSpotsForSearch,
+  relocateDemoSeedsNear,
   type SharedSpot,
 } from '@/features/spots/mockSpots'
 import {
@@ -68,6 +70,49 @@ function toRawRow(spot: SharedSpot): RawSpotRow | null {
     photoPath: spot.photoPath,
     ownerId: spot.ownerId,
   }
+}
+
+export function prepareDemoSearchAround(lat: number, lng: number): void {
+  if (!isDemoMode()) return
+  ensureDemoSearchSeed()
+  relocateDemoSeedsNear(lat, lng)
+}
+
+const DETAIL_CACHE_KEY = 'uygunpark.spotDetailCache'
+
+export function cacheSpotDetails(rows: RawSpotRow[]): void {
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    const prevRaw = sessionStorage.getItem(DETAIL_CACHE_KEY)
+    const prev = prevRaw ? (JSON.parse(prevRaw) as Record<string, RawSpotRow>) : {}
+    const next = { ...prev }
+    for (const row of rows) next[row.id] = row
+    sessionStorage.setItem(DETAIL_CACHE_KEY, JSON.stringify(next))
+  } catch {
+    /* önbellek isteğe bağlı */
+  }
+}
+
+function readCachedSpot(spotId: string): RawSpotRow | null {
+  if (typeof sessionStorage === 'undefined') return null
+  try {
+    const raw = sessionStorage.getItem(DETAIL_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Record<string, RawSpotRow>
+    return parsed[spotId] ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function fetchSpotDetail(spotId: string): Promise<RawSpotRow | null> {
+  if (isDemoMode()) {
+    ensureDemoSearchSeed()
+    const spot = findDemoSpot(spotId)
+    if (!spot || spot.status === 'closed') return readCachedSpot(spotId)
+    return toRawRow({ ...spot, status: 'open' }) ?? readCachedSpot(spotId)
+  }
+  return readCachedSpot(spotId)
 }
 
 function demoSearch(query: SearchQuery): SearchResult {
@@ -151,8 +196,8 @@ async function remoteSearch(query: SearchQuery): Promise<SearchResult> {
 
 export async function searchSpots(query: SearchQuery, signal?: AbortSignal): Promise<SearchResult> {
   if (signal?.aborted) throw new DOMException('İptal', 'AbortError')
-  if (isDemoMode()) return demoSearch(query)
-  const result = await remoteSearch(query)
+  const result = isDemoMode() ? demoSearch(query) : await remoteSearch(query)
   if (signal?.aborted) throw new DOMException('İptal', 'AbortError')
+  cacheSpotDetails(result.items)
   return result
 }

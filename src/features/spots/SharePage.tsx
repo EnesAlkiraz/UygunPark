@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { PermissionCallout } from '@/components/PermissionCallout'
+import { ReportDialog } from '@/components/ReportDialog'
 import { EmptyState, OfflineBar, SuccessPanel } from '@/components/ui/AsyncPanels'
 import { FieldError, FormNotice } from '@/components/FormNotice'
 import {
@@ -23,11 +24,18 @@ import {
   VEHICLE_CLASS_LABELS,
   type FillEta,
 } from '@/features/spots/constants'
-import { requestShareFix, resolveAccuracy } from '@/features/spots/location'
+import {
+  formatCoord,
+  locationUserMessage,
+  requestUiFix,
+  resolveAccuracy,
+  reverseGeocode,
+} from '@/features/spots/location'
+import { prepareDemoSearchAround } from '@/features/spots/searchService'
 import { recodePhoto, type EncodedPhoto } from '@/features/spots/photo'
 import { PinMap } from '@/features/spots/PinMap'
 import { photoStepUnlocked, shareMessage } from '@/features/spots/rules'
-import { cancelSpot, reportSpot, shareSpot, type SharedSpot } from '@/features/spots/spotService'
+import { cancelSpot, reportSpot, saveLocalPhotoReport, shareSpot, type SharedSpot } from '@/features/spots/spotService'
 import { useAuth } from '@/hooks/useAuth'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import type { DbLengthBand, DbVehicleClass } from '@/types'
@@ -42,18 +50,22 @@ export function SharePage() {
   const previewRef = useRef<string | null>(null)
   const [lat, setLat] = useState(DEFAULT_PIN.lat)
   const [lng, setLng] = useState(DEFAULT_PIN.lng)
-  const [source, setSource] = useState<'gps' | 'pin'>(demo ? 'pin' : 'gps')
-  const [accuracy, setAccuracy] = useState(demo ? 50 : 0)
-  const [pinReady, setPinReady] = useState(demo)
-  const [locNote, setLocNote] = useState(demo ? 'Haritada pini sürükleyerek konumu ayarlayın.' : '')
+  const [source, setSource] = useState<'gps' | 'pin'>('gps')
+  const [accuracy, setAccuracy] = useState(0)
+  const [pinReady, setPinReady] = useState(false)
+  const [locNote, setLocNote] = useState('Konum alınıyor…')
+  const [address, setAddress] = useState('')
   const online = useOnline()
   const [locDenied, setLocDenied] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [spot, setSpot] = useState<SharedSpot | null>(null)
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [failed, setFailed] = useState(false)
-  const [mapRecenterKey, setMapRecenterKey] = useState(demo ? 1 : 0)
+  const [mapRecenterKey, setMapRecenterKey] = useState(0)
   const [locatingPin, setLocatingPin] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportBusy, setReportBusy] = useState(false)
+  const bootstrapped = useRef(false)
 
   const unlocked = photoStepUnlocked({
     vehicleClass,
@@ -68,30 +80,36 @@ export function SharePage() {
     }
   }, [])
 
-  if (!session) return null
+  async function refreshAddress(nextLat: number, nextLng: number): Promise<void> {
+    const label = await reverseGeocode(nextLat, nextLng)
+    setAddress(label ?? `Koordinat: ${formatCoord(nextLat, nextLng)}`)
+  }
 
   function movePin(nextLat: number, nextLng: number): void {
     setLat(nextLat)
     setLng(nextLng)
     setSource('pin')
     setAccuracy(50)
+    void refreshAddress(nextLat, nextLng)
   }
 
   async function applyGpsToPin(openMap: boolean): Promise<boolean> {
-    if (demo) {
-      if (openMap) setPinReady(true)
-      setLocNote('Haritada pini sürükleyerek konumu ayarlayın.')
-      setMapRecenterKey((key) => key + 1)
-      return true
-    }
     setLocDenied(false)
     setLocatingPin(true)
     setLocNote('Konum alınıyor…')
     try {
-      const fix = await requestShareFix()
+      const fix = await requestUiFix()
       setLat(fix.lat)
       setLng(fix.lng)
-      if (fix.accuracyM > 50) {
+      prepareDemoSearchAround(fix.lat, fix.lng)
+      void refreshAddress(fix.lat, fix.lng)
+      if (fix.source === 'lastKnown') {
+        setSource(fix.accuracyM <= 50 ? 'gps' : 'pin')
+        setAccuracy(fix.accuracyM <= 50 ? fix.accuracyM : 50)
+        setLocNote(
+          `Canlı konum alınamadı; son bilinen konum kullanıldı (${formatCoord(fix.lat, fix.lng)}). Pini gerekirse düzeltin.`,
+        )
+      } else if (fix.accuracyM > 50) {
         setSource('pin')
         setAccuracy(50)
         setLocNote('Konum doğruluğu 50 m’den kötü. Pini düzeltin.')
@@ -104,20 +122,31 @@ export function SharePage() {
             : 'Pin konumunuza taşındı. Gerekirse pini sürükleyin.',
         )
       }
-      if (openMap) setPinReady(true)
+      setPinReady(true)
       setMapRecenterKey((key) => key + 1)
       return true
     } catch (error) {
       setSource('pin')
       setAccuracy(50)
       setLocDenied(true)
-      if (openMap) setPinReady(true)
-      setLocNote(shareMessage(error))
+      setPinReady(true)
+      setLocNote(locationUserMessage(error))
+      void refreshAddress(lat, lng)
       return false
     } finally {
       setLocatingPin(false)
     }
   }
+
+  useEffect(() => {
+    if (!session || bootstrapped.current) return
+    bootstrapped.current = true
+    void applyGpsToPin(true)
+    // İlk açılışta bir kez konum alınır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session])
+
+  if (!session) return null
 
   async function acquireLocationForMap(): Promise<boolean> {
     return applyGpsToPin(true)
@@ -155,7 +184,7 @@ export function SharePage() {
       setStatus(errorStatus(ASYNC.offlineShare))
       return
     }
-    if (!demo && !pinReady) {
+    if (!pinReady) {
       setStatus(loadingStatus)
       await acquireLocationForMap()
       setStatus(idleStatus)
@@ -200,14 +229,23 @@ export function SharePage() {
     }
   }
 
-  async function onReport(): Promise<void> {
-    if (!session || !spot || busy) return
+  async function onReport(reason: string, note: string): Promise<void> {
+    if (!session || busy) return
+    setReportBusy(true)
     setStatus(loadingStatus)
     try {
-      await reportSpot(session.user.id, spot.id)
-      setStatus(successStatus('Bildirim alındı.'))
+      if (spot) {
+        await reportSpot(session.user.id, spot.id, { reason, note })
+      } else {
+        saveLocalPhotoReport({ userId: session.user.id, reason, note })
+      }
+      setReportOpen(false)
+      setStatus(successStatus('Bildiriminiz alındı. Teşekkürler.'))
     } catch (error) {
       setStatus(errorStatus(shareMessage(error)))
+      throw error
+    } finally {
+      setReportBusy(false)
     }
   }
 
@@ -220,16 +258,17 @@ export function SharePage() {
     setFailed(false)
     setIdempotencyKey(crypto.randomUUID())
     setStatus(idleStatus)
-    if (!demo) {
-      setPinReady(false)
-      setSource('gps')
-      setLocNote('')
-    }
+    setPinReady(false)
+    setSource('gps')
+    setLocNote('Konum alınıyor…')
+    setAddress('')
+    bootstrapped.current = true
+    void applyGpsToPin(true)
   }
 
   const submitLabel = failed
     ? 'Tekrar dene'
-    : !demo && !pinReady
+    : !pinReady
       ? 'Konumu doğrula'
       : 'Park yerini paylaş'
 
@@ -365,10 +404,10 @@ export function SharePage() {
               decoding="async"
             />
           ) : null}
-          <button className={secondaryButtonClass} type="button" disabled={!spot || busy} onClick={() => void onReport()}>
-            Bildir
-          </button>
         </fieldset>
+        <button className={secondaryButtonClass} type="button" disabled={busy} onClick={() => setReportOpen(true)}>
+          Bildir
+        </button>
         <PermissionCallout
           title="Konum izni"
           body={PERMISSIONS.locationWhy}
@@ -380,6 +419,7 @@ export function SharePage() {
             <p className="text-sm text-muted">
               Konum doğrulandı (±{Math.round(resolveAccuracy(source, accuracy))} m). Pini sürükleyerek ince ayar yapın.
             </p>
+            <p className="text-sm text-ink">{address || `Koordinat: ${formatCoord(lat, lng)}`}</p>
             <PinMap
               lat={lat}
               lng={lng}
@@ -394,7 +434,7 @@ export function SharePage() {
               disabled={busy || locatingPin}
               onClick={() => void snapPinToMyLocation()}
             >
-              {locatingPin ? 'Konum alınıyor…' : 'Pini konumuma taşı'}
+              {locatingPin ? 'Konum alınıyor…' : 'Pini konuma taşı'}
             </button>
             {locNote ? (
               <p role="status" className="text-sm text-muted">
@@ -474,6 +514,16 @@ export function SharePage() {
       ) : (
         <EmptyState title={ASYNC.emptyShare} />
       )}
+      {reportOpen ? (
+        <ReportDialog
+          title="Paylaşımı bildir"
+          busy={reportBusy}
+          onClose={() => setReportOpen(false)}
+          onSubmit={async ({ reason, note }) => {
+            await onReport(reason, note)
+          }}
+        />
+      ) : null}
     </Screen>
   )
 }

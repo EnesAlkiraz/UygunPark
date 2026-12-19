@@ -14,7 +14,9 @@ const IMMERSIVE_HEADER_PATHS = new Set(['/harita'])
 export function AppShell() {
   const { session } = useAuth()
   const location = useLocation()
-  const showBottomNav = Boolean(session && MAIN_TAB_PATHS.has(location.pathname))
+  const showBottomNav = Boolean(
+    session && (MAIN_TAB_PATHS.has(location.pathname) || location.pathname.startsWith('/ilan/')),
+  )
   const showHeader = !IMMERSIVE_HEADER_PATHS.has(location.pathname)
 
   return (
@@ -32,7 +34,7 @@ export function AppShell() {
       {session ? <FirstUseIntro /> : null}
       <main
         id="main-content"
-        className={showBottomNav ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom))]' : ''}
+        className={showBottomNav ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : ''}
       >
         <Outlet />
       </main>

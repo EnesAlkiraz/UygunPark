@@ -25,6 +25,9 @@ const OnboardingPage = lazy(async () => ({
 }))
 const SharePage = lazy(async () => ({ default: (await import('@/features/spots/SharePage')).SharePage }))
 const SearchPage = lazy(async () => ({ default: (await import('@/features/spots/SearchPage')).SearchPage }))
+const SpotDetailPage = lazy(async () => ({
+  default: (await import('@/features/spots/SpotDetailPage')).SpotDetailPage,
+}))
 const RewardsPage = lazy(async () => ({
   default: (await import('@/features/rewards/RewardsPage')).RewardsPage,
 }))
@@ -64,6 +67,7 @@ const router = createBrowserRouter([
           { path: '/profil', element: <ProfilePage /> },
           { path: '/profil/olustur', element: <OnboardingPage /> },
           { path: '/harita', element: <SearchPage /> },
+          { path: '/ilan/:spotId', element: <SpotDetailPage /> },
           { path: '/paylas', element: <SharePage /> },
           { path: '/oduller', element: <RewardsPage /> },
           {

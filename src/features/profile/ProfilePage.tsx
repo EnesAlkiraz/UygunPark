@@ -1,6 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { submitSupportRequest } from '@/features/admin/supportService'
 import { fetchLedger } from '@/features/rewards/rewardService'
+import { isDemoMode } from '@/features/auth/authService'
+import { listDemoSpotsByOwner } from '@/features/spots/mockSpots'
+import { VEHICLE_CLASS_LABELS } from '@/features/spots/constants'
+import type { DbVehicleClass } from '@/types'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { deleteAccountSchema } from '@/features/auth/schemas'
 import { VEHICLE_LABELS } from '@/features/auth/constants'
@@ -29,6 +33,7 @@ export function ProfilePage() {
   const [supportSubject, setSupportSubject] = useState('')
   const [supportBody, setSupportBody] = useState('')
   const [supportStatus, setSupportStatus] = useState<FormStatus>(idleStatus)
+  const [mySpots, setMySpots] = useState<{ id: string; status: string; vehicleClass: DbVehicleClass }[]>([])
 
   useEffect(() => {
     if (!session?.user.id) return
@@ -42,6 +47,18 @@ export function ProfilePage() {
       setShareCount(shares)
       setArrivalCount(arrivals)
     })
+    if (isDemoMode() && session?.user.id) {
+      const userId = session.user.id
+      void Promise.resolve().then(() => {
+        setMySpots(
+          listDemoSpotsByOwner(userId).map((spot) => ({
+            id: spot.id,
+            status: spot.status,
+            vehicleClass: spot.vehicleClass,
+          })),
+        )
+      })
+    }
   }, [session?.user.id])
 
   if (profile && !isProfileComplete(profile)) {
@@ -92,7 +109,9 @@ export function ProfilePage() {
           <div>
             <h2 className="text-xl font-bold text-ink">{displayName}</h2>
             <p className="text-xs text-muted">Üye · {session?.user.email}</p>
-            <p className="mt-1 text-sm font-medium text-amber-600">★ 4.9 · 42 değerlendirme</p>
+            <p className="mt-1 text-sm font-medium text-accent-dark">
+              {shareCount} paylaşım · {arrivalCount} doğrulanmış varış
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -132,9 +151,26 @@ export function ProfilePage() {
           <summary className="min-h-11 cursor-pointer font-medium text-ink">{LEGAL.kosullar}</summary>
           <p className="mt-2 pb-2 text-sm text-muted">{KULLANIM_METNI}</p>
         </details>
-        <Link className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" to="/paylas">
-          İlanlarım ve geçmiş
-        </Link>
+        <details className="px-4 py-3">
+          <summary className="min-h-11 cursor-pointer font-medium text-ink">İlanlarım ve geçmiş</summary>
+          {mySpots.length === 0 ? (
+            <p className="mt-2 pb-2 text-sm text-muted">Henüz ilanınız yok. Paylaş sekmesinden yer açabilirsiniz.</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2 pb-2">
+              {mySpots.map((spot) => (
+                <li key={spot.id}>
+                  <Link className="text-sm font-medium text-accent-dark underline" to={`/ilan/${spot.id}`}>
+                    {VEHICLE_CLASS_LABELS[spot.vehicleClass]} ·{' '}
+                    {spot.status === 'open' ? 'açık' : spot.status === 'locked' ? 'kilitli' : 'kapalı'}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent-dark underline" to="/paylas">
+            Yeni paylaşım
+          </Link>
+        </details>
         <a className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" href={`mailto:${SUPPORT.email}`}>
           Yardım ve destek
         </a>
