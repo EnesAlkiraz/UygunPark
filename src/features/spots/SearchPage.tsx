@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { DurationLabel } from '@/components/DurationLabel'
 import { FormNotice } from '@/components/FormNotice'
 import { PermissionCallout } from '@/components/PermissionCallout'
+import { ParkVerifyDialog } from '@/features/spots/ParkVerifyDialog'
 import { ReportDialog } from '@/components/ReportDialog'
 import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
 import {
@@ -44,6 +45,7 @@ import {
   markSpotGone,
   startDeparture,
   type ActiveReservation,
+  type ParkSpotTarget,
 } from '@/features/spots/reservationService'
 import { cancelSpot, reportInvalidSpot } from '@/features/spots/spotService'
 import { prepareDemoSearchAround, searchSpots } from '@/features/spots/searchService'
@@ -92,6 +94,8 @@ export function SearchPage() {
   const [trip, setTrip] = useState<ActiveReservation | null>(null)
   const [mapApp, setMapApp] = useState<MapApp>(() => readMapApp())
   const [tripSecondsLeft, setTripSecondsLeft] = useState<number | null>(null)
+  const [parkSpot, setParkSpot] = useState<ParkSpotTarget | null>(null)
+  const [parkNotice, setParkNotice] = useState('')
   const abortRef = useRef<AbortController | null>(null)
   const debounceRef = useRef<number | null>(null)
 
@@ -293,7 +297,7 @@ export function SearchPage() {
         setTrip(null)
         setTripSecondsLeft(null)
         scheduleSearch(0)
-        setStatus(idleStatus)
+        setStatus(successStatus('+1 jeton kazandınız'))
       } catch (error) {
         setStatus(errorStatus(error instanceof Error ? error.message : 'Varış kaydedilemedi.'))
       }
@@ -399,6 +403,11 @@ export function SearchPage() {
             <ErrorPanel message={status.message} />
           </div>
         ) : null}
+        {parkNotice ? (
+          <div className="px-4">
+            <FormNotice status={successStatus(parkNotice)} />
+          </div>
+        ) : null}
         {status.kind === 'success' ? (
           <div className="px-4">
             <FormNotice status={status} />
@@ -448,7 +457,14 @@ export function SearchPage() {
             className={buttonClass}
             type="button"
             disabled={status.kind === 'loading' || tripExpired}
-            onClick={() => void onConfirmArrival(false)}
+            onClick={() =>
+              setParkSpot({
+                id: trip.spotId,
+                lat: trip.lat,
+                lng: trip.lng,
+                ownerId: '',
+              })
+            }
           >
             Park ettim
           </button>
@@ -579,7 +595,7 @@ export function SearchPage() {
             <p className="text-sm text-muted">
               Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]} · Mesafe: {formatDistance(selected.distanceM)}
             </p>
-            <p className="text-xs text-muted">
+            <p className="pt-2 text-xs text-muted">
               İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
               {formatAgeMinutes(selected.updatedAt, serverNowMs)}
             </p>
@@ -597,14 +613,22 @@ export function SearchPage() {
                 İlan detayı
               </Link>
               {session.user.id === selected.ownerId ? (
-                <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
-                  İlanı iptal et
-                </button>
-              ) : trip ? null : (
                 <>
-                  <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
-                    Yola çık
+                  <p className="text-xs text-muted">Kendi ilanınıza park edemezsiniz.</p>
+                  <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
+                    İlanı iptal et
                   </button>
+                </>
+              ) : (
+                <>
+                  <button className={buttonClass} type="button" onClick={() => setParkSpot(selected)}>
+                    Park ettim
+                  </button>
+                  {trip ? null : (
+                    <button className={secondaryButtonClass} type="button" onClick={() => void onStartTrip(selected)}>
+                      Yola çık
+                    </button>
+                  )}
                   <button className={secondaryButtonClass} type="button" onClick={() => setReportOpen(true)}>
                     Bildir
                   </button>
@@ -622,6 +646,21 @@ export function SearchPage() {
             onClose={() => setReportOpen(false)}
             onSubmit={async ({ reason, note }) => {
               await onReport(selected, { reason, note })
+            }}
+          />
+        ) : null}
+        {parkSpot ? (
+          <ParkVerifyDialog
+            userId={session.user.id}
+            spot={parkSpot}
+            onClose={() => setParkSpot(null)}
+            onSuccess={(tokensAwarded) => {
+              setParkSpot(null)
+              setSelectedId(null)
+              setTrip(null)
+              setTripSecondsLeft(null)
+              scheduleSearch(0)
+              setParkNotice(`+${tokensAwarded} jeton kazandınız`)
             }}
           />
         ) : null}

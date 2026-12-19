@@ -109,7 +109,7 @@ export async function fetchSpotDetail(spotId: string): Promise<RawSpotRow | null
   if (isDemoMode()) {
     ensureDemoSearchSeed()
     const spot = findDemoSpot(spotId)
-    if (!spot || spot.status === 'closed') return readCachedSpot(spotId)
+    if (!spot || spot.status === 'closed') return null
     return toRawRow({ ...spot, status: 'open' }) ?? readCachedSpot(spotId)
   }
   return readCachedSpot(spotId)

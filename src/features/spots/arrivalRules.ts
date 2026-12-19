@@ -1,6 +1,11 @@
 import { PIN_ACCURACY_M } from '@/features/spots/constants'
 
-export const ARRIVAL_MAX_DISTANCE_M = 30
+export const ARRIVAL_MAX_DISTANCE_M = 100
+export const DEMO_ARRIVAL_ACCURACY_M = 150
+
+export function arrivalAccuracyLimitM(demo: boolean): number {
+  return demo ? DEMO_ARRIVAL_ACCURACY_M : PIN_ACCURACY_M
+}
 
 export function haversineDistanceM(
   latA: number,
@@ -18,9 +23,9 @@ export function haversineDistanceM(
   return 2 * earthM * Math.asin(Math.min(1, Math.sqrt(a)))
 }
 
-export function arrivalAccuracyIssue(accuracyM: number): string | null {
-  if (!Number.isFinite(accuracyM) || accuracyM < 0 || accuracyM > PIN_ACCURACY_M) {
-    return `Konum doğruluğu ${PIN_ACCURACY_M} m içinde olmalıdır.`
+export function arrivalAccuracyIssue(accuracyM: number, maxM = PIN_ACCURACY_M): string | null {
+  if (!Number.isFinite(accuracyM) || accuracyM < 0 || accuracyM > maxM) {
+    return `Konum doğruluğu ${maxM} m içinde olmalıdır.`
   }
   return null
 }
@@ -35,7 +40,7 @@ export function arrivalDistanceIssue(
   if (bypass) return null
   const distanceM = haversineDistanceM(userLat, userLng, spotLat, spotLng)
   if (distanceM > ARRIVAL_MAX_DISTANCE_M) {
-    return `Hedefe ${Math.round(distanceM)} m uzaktasınız (en fazla ${ARRIVAL_MAX_DISTANCE_M} m).`
+    return `İlana ${Math.round(distanceM)} m uzaktasınız, yaklaşın.`
   }
   return null
 }

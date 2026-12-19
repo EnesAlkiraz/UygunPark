@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { DurationLabel } from '@/components/DurationLabel'
+import { ParkVerifyDialog } from '@/features/spots/ParkVerifyDialog'
 import { ReportDialog } from '@/components/ReportDialog'
 import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
 import {
@@ -22,7 +23,6 @@ import { directionsUrl, readMapApp } from '@/features/spots/mapNavigation'
 import { remainingFillMinutes, type RawSpotRow } from '@/features/spots/searchLogic'
 import { fetchSpotDetail } from '@/features/spots/searchService'
 import { cancelSpot, reportInvalidSpot } from '@/features/spots/spotService'
-import { startDeparture } from '@/features/spots/reservationService'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import { FormNotice } from '@/components/FormNotice'
 
@@ -37,6 +37,7 @@ export function SpotDetailPage() {
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportBusy, setReportBusy] = useState(false)
+  const [parkOpen, setParkOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -66,18 +67,6 @@ export function SpotDetailPage() {
   const mapsHref = spot ? directionsUrl(readMapApp(), spot.lat, spot.lng) : '#'
   const googleHref = spot ? directionsUrl('google', spot.lat, spot.lng) : '#'
 
-  async function onStart(): Promise<void> {
-    if (!session || !spot) return
-    setStatus(loadingStatus)
-    try {
-      await startDeparture(session.user.id, { id: spot.id, lat: spot.lat, lng: spot.lng })
-      setStatus(successStatus('Yola çıkıldı. Haritadan varışı onaylayın.'))
-      navigate('/harita')
-    } catch (error) {
-      setStatus(errorStatus(error instanceof Error ? error.message : 'Yola çıkılamadı.'))
-    }
-  }
-
   async function onCancel(): Promise<void> {
     if (!session || !spot) return
     setStatus(loadingStatus)
@@ -97,7 +86,10 @@ export function SpotDetailPage() {
         Haritaya dön
       </Link>
       {loading ? <SkeletonBlock lines={5} /> : null}
-      {!loading && !spot ? <EmptyState title="İlan bulunamadı veya kapanmış." /> : null}
+      {!spot ? <FormNotice status={status} /> : null}
+      {!loading && !spot && status.kind !== 'success' ? (
+        <EmptyState title="İlan bulunamadı veya kapanmış." />
+      ) : null}
       {status.kind === 'error' && !spot ? <ErrorPanel message={status.message} /> : null}
       {spot ? (
         <article className={`${cardClass} flex flex-col gap-3`}>
@@ -138,13 +130,16 @@ export function SpotDetailPage() {
             Seçili harita uygulamasında aç
           </a>
           {session.user.id === spot.ownerId ? (
-            <button className={dangerButtonClass} type="button" onClick={() => void onCancel()}>
-              İlanı iptal et
-            </button>
+            <>
+              <p className="text-xs text-muted">Kendi ilanınıza park edemezsiniz.</p>
+              <button className={dangerButtonClass} type="button" onClick={() => void onCancel()}>
+                İlanı iptal et
+              </button>
+            </>
           ) : (
             <>
-              <button className={buttonClass} type="button" onClick={() => void onStart()}>
-                Yola çık
+              <button className={buttonClass} type="button" onClick={() => setParkOpen(true)}>
+                Park ettim
               </button>
               <button className={secondaryButtonClass} type="button" onClick={() => setReportOpen(true)}>
                 Bildir
@@ -167,6 +162,18 @@ export function SpotDetailPage() {
             } finally {
               setReportBusy(false)
             }
+          }}
+        />
+      ) : null}
+      {parkOpen && spot ? (
+        <ParkVerifyDialog
+          userId={session.user.id}
+          spot={spot}
+          onClose={() => setParkOpen(false)}
+          onSuccess={(tokensAwarded) => {
+            setParkOpen(false)
+            setSpot(null)
+            setStatus(successStatus(`+${tokensAwarded} jeton kazandınız`))
           }}
         />
       ) : null}

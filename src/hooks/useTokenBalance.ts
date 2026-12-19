@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchTokenBalance } from '@/features/rewards/rewardService'
+import { subscribeTokenBalance } from '@/lib/tokenBalanceSync'
 
 type BalanceState = {
   userId: string
@@ -11,6 +12,9 @@ export function useTokenBalance(userId: string | undefined): {
   loading: boolean
 } {
   const [snapshot, setSnapshot] = useState<BalanceState | null>(null)
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => subscribeTokenBalance(() => setTick((value) => value + 1)), [])
 
   useEffect(() => {
     if (!userId) return
@@ -25,7 +29,7 @@ export function useTokenBalance(userId: string | undefined): {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, tick])
 
   if (!userId) {
     return { balance: null, loading: false }

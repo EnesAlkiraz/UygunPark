@@ -1,14 +1,14 @@
 /* UygunPark — yalnızca uygulama kabuğu; hassas / canlı / tile verisi önbelleğe alınmaz. */
-const CACHE_VERSION = 3
+const CACHE_VERSION = 5
 const SHELL_CACHE = `uygunpark-shell-v${CACHE_VERSION}`
 
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icons/icon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
+  '/favicon.png',
+  '/icon-192.png',
+  '/icon-512.png',
   '/icons/icon-maskable-512.png',
   '/apple-touch-icon.png',
 ]

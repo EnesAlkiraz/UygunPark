@@ -1,18 +1,22 @@
 import { isDemoMode } from '@/features/auth/authService'
 import {
   arrivalAccuracyIssue,
+  arrivalAccuracyLimitM,
   arrivalDistanceIssue,
   demoArrivalBypassAllowed,
 } from '@/features/spots/arrivalRules'
 import {
   cancelDemoReservation,
   confirmDemoArrival,
+  confirmDemoPark,
   getDemoActiveReservation,
   markDemoSpotGone,
   startDemoDeparture,
   type DemoReservation,
 } from '@/features/spots/mockReservations'
 import { requestShareFix } from '@/features/spots/location'
+import { PARK_EARN } from '@/features/rewards/tokenRules'
+import { notifyTokenBalanceChanged } from '@/lib/tokenBalanceSync'
 import { getSupabaseClient } from '@/lib/supabase'
 import { z } from 'zod'
 
@@ -30,6 +34,11 @@ const startSchema = z.object({
   ok: z.literal(true),
   reservation_id: z.uuid(),
   expires_at: z.string().optional(),
+})
+
+const parkSchema = z.object({
+  ok: z.literal(true),
+  tokens_awarded: z.number().int().nonnegative(),
 })
 
 const reservationRowSchema = z.object({
@@ -188,7 +197,7 @@ export async function confirmArrival(
     lat = fix.lat
     lng = fix.lng
     accuracyM = fix.accuracyM
-    const accuracyIssue = arrivalAccuracyIssue(accuracyM)
+    const accuracyIssue = arrivalAccuracyIssue(accuracyM, arrivalAccuracyLimitM(isDemoMode()))
     if (accuracyIssue) throw new Error(accuracyIssue)
     const distanceIssue = arrivalDistanceIssue(lat, lng, reservation.lat, reservation.lng, false)
     if (distanceIssue) throw new Error(distanceIssue)
@@ -203,6 +212,7 @@ export async function confirmArrival(
       bypass,
     })
     writeTripCache(null)
+    notifyTokenBalanceChanged()
     return
   }
   const supabase = getSupabaseClient()
@@ -216,6 +226,67 @@ export async function confirmArrival(
   })
   if (error) throw new Error('Varış kaydedilemedi.')
   writeTripCache(null)
+  notifyTokenBalanceChanged()
+}
+
+export type ParkSpotTarget = {
+  id: string
+  lat: number
+  lng: number
+  ownerId: string
+}
+
+export async function confirmPark(
+  userId: string,
+  spot: ParkSpotTarget,
+  input: { lat: number; lng: number; accuracyM: number; photo: Blob },
+): Promise<{ tokensAwarded: number }> {
+  if (spot.ownerId === userId) throw new Error('Kendi ilanınıza park edemezsiniz.')
+  if (input.photo.size <= 0) throw new Error('Fotoğraf gerekli.')
+
+  const accuracyIssue = arrivalAccuracyIssue(input.accuracyM, arrivalAccuracyLimitM(isDemoMode()))
+  if (accuracyIssue) throw new Error(accuracyIssue)
+  const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, spot.lat, spot.lng, false)
+  if (distanceIssue) throw new Error(distanceIssue)
+
+  const idempotencyKey = crypto.randomUUID()
+  if (isDemoMode()) {
+    const result = await confirmDemoPark(userId, spot.id, idempotencyKey, {
+      lat: input.lat,
+      lng: input.lng,
+      accuracyM: input.accuracyM,
+      photoBytes: input.photo.size,
+    })
+    writeTripCache(null)
+    notifyTokenBalanceChanged()
+    return { tokensAwarded: result.tokensAwarded }
+  }
+
+  const supabase = getSupabaseClient()
+  if (!supabase) throw new Error('Supabase yapılandırılmadı.')
+  const path = `${userId}/park-${idempotencyKey}.jpg`
+  const uploaded = await supabase.storage.from('spot-photos').upload(path, input.photo, {
+    contentType: 'image/jpeg',
+    upsert: true,
+  })
+  if (uploaded.error) throw new Error('Fotoğraf yüklenemedi.')
+
+  const { data, error } = await supabase.rpc('confirm_park', {
+    p_idempotency_key: idempotencyKey,
+    p_spot_id: spot.id,
+    p_lat: input.lat,
+    p_lng: input.lng,
+    p_accuracy_m: input.accuracyM,
+    p_photo_path: path,
+  })
+  if (error) {
+    await supabase.storage.from('spot-photos').remove([path])
+    throw new Error('Varış kaydedilemedi.')
+  }
+  const body = parkSchema.safeParse(data)
+  writeTripCache(null)
+  notifyTokenBalanceChanged()
+  return { tokensAwarded: body.success ? body.data.tokens_awarded : PARK_EARN }
 }
 
 export function lockRemainingMs(expiresAt: string, now = Date.now()): number {

@@ -1,6 +1,10 @@
 import { assertDemoUserActive } from '@/features/admin/demoUserState'
 import { awardDemoArrivalRewards } from '@/features/rewards/mockRewards'
-import { arrivalAccuracyIssue, arrivalDistanceIssue } from '@/features/spots/arrivalRules'
+import {
+  arrivalAccuracyIssue,
+  arrivalAccuracyLimitM,
+  arrivalDistanceIssue,
+} from '@/features/spots/arrivalRules'
 import { findDemoSpot, setDemoSpotStatus } from '@/features/spots/mockSpots'
 
 const LOCK_MS = 10 * 60_000
@@ -206,7 +210,7 @@ export async function confirmDemoArrival(
     throw new Error('Kilit süresi dolmuş.')
   }
   if (!input.bypass) {
-    const accuracyIssue = arrivalAccuracyIssue(input.accuracyM)
+    const accuracyIssue = arrivalAccuracyIssue(input.accuracyM, arrivalAccuracyLimitM(true))
     if (accuracyIssue) throw new Error(accuracyIssue)
     const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, row.lat, row.lng, false)
     if (distanceIssue) throw new Error(distanceIssue)
@@ -218,4 +222,70 @@ export async function confirmDemoArrival(
   setDemoSpotStatus(row.spotId, 'closed')
   persist()
   remember('confirm_arrival', idempotencyKey, row)
+}
+
+export async function confirmDemoPark(
+  userId: string,
+  spotId: string,
+  idempotencyKey: string,
+  input: { lat: number; lng: number; accuracyM: number; photoBytes: number },
+  now = Date.now(),
+): Promise<{ reservationId: string; tokensAwarded: number }> {
+  hydrate()
+  assertDemoUserActive(userId)
+  const cached = replay('confirm_park', idempotencyKey)
+  if (cached) return { reservationId: cached.id, tokensAwarded: 1 }
+
+  sweepDue(now)
+  const spot = findDemoSpot(spotId)
+  if (!spot || spot.status === 'closed') throw new Error('İlan kapanmış veya bulunamadı.')
+  if (spot.ownerId === userId) throw new Error('Kendi ilanınıza park edemezsiniz.')
+  if (input.photoBytes <= 0) throw new Error('Fotoğraf gerekli.')
+
+  const accuracyIssue = arrivalAccuracyIssue(input.accuracyM, arrivalAccuracyLimitM(true))
+  if (accuracyIssue) throw new Error(accuracyIssue)
+  const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, spot.lat, spot.lng, false)
+  if (distanceIssue) throw new Error(distanceIssue)
+
+  const active = activeForUser(userId, now)
+  if (active && active.spotId !== spotId) throw new Error('Zaten aktif bir yolculuğunuz var.')
+
+  if (spot.status === 'locked') {
+    const lock = reservations.find(
+      (row) =>
+        row.spotId === spotId && row.status === 'active' && Date.parse(row.expiresAt) > now,
+    )
+    if (!lock || lock.userId !== userId) throw new Error('İlan başka bir kullanıcıya kilitli.')
+  } else if (spot.status !== 'open') {
+    throw new Error('İlan kapanmış veya bulunamadı.')
+  }
+
+  const reservationId = active?.spotId === spotId ? active.id : crypto.randomUUID()
+  awardDemoArrivalRewards(userId, spotId, reservationId, now)
+
+  if (!active || active.spotId !== spotId) {
+    const row: DemoReservation = {
+      id: reservationId,
+      userId,
+      spotId,
+      lat: spot.lat,
+      lng: spot.lng,
+      status: 'arrived',
+      expiresAt: new Date(now + LOCK_MS).toISOString(),
+      createdAt: new Date(now).toISOString(),
+      idempotencyKey,
+    }
+    reservations = [...reservations, row]
+  } else {
+    reservations = reservations.map((item) =>
+      item.id === reservationId ? { ...item, status: 'arrived' } : item,
+    )
+  }
+
+  setDemoSpotStatus(spotId, 'closed')
+  const saved = reservations.find((item) => item.id === reservationId)
+  if (!saved) throw new Error('Varış kaydedilemedi.')
+  persist()
+  remember('confirm_park', idempotencyKey, saved)
+  return { reservationId, tokensAwarded: 1 }
 }

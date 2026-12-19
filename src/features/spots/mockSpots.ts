@@ -224,9 +224,9 @@ function isDemoSeed(spot: SharedSpot): boolean {
 
 function seedOffsets(): Array<{ id: (typeof DEMO_SEED_IDS)[number]; dLat: number; dLng: number }> {
   return [
-    { id: 'demo-seed-car', dLat: 0.003, dLng: 0.002 },
-    { id: 'demo-seed-suv', dLat: -0.002, dLng: 0.004 },
-    { id: 'demo-seed-moto', dLat: 0.001, dLng: -0.003 },
+    { id: 'demo-seed-car', dLat: 0.00035, dLng: 0.00025 },
+    { id: 'demo-seed-suv', dLat: -0.0003, dLng: 0.0004 },
+    { id: 'demo-seed-moto', dLat: 0.0002, dLng: -0.00035 },
   ]
 }
 
@@ -278,8 +278,8 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
     {
       id: 'demo-seed-car',
       ownerId: 'demo-owner-car',
-      lat: base.lat + 0.003,
-      lng: base.lng + 0.002,
+      lat: base.lat,
+      lng: base.lng,
       vehicleClass: 'car',
       lengthBand: 'm_4_to_4_5',
       fillEtaMinutes: 15,
@@ -288,8 +288,8 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
     {
       id: 'demo-seed-suv',
       ownerId: 'demo-owner-suv',
-      lat: base.lat - 0.002,
-      lng: base.lng + 0.004,
+      lat: base.lat,
+      lng: base.lng,
       vehicleClass: 'suv',
       lengthBand: 'gt_4_5',
       fillEtaMinutes: 10,
@@ -298,15 +298,17 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
     {
       id: 'demo-seed-moto',
       ownerId: 'demo-owner-moto',
-      lat: base.lat + 0.001,
-      lng: base.lng - 0.003,
+      lat: base.lat,
+      lng: base.lng,
       vehicleClass: 'motorcycle',
       lengthBand: 'lt_4m',
       fillEtaMinutes: 5,
       ageMin: 4.5,
     },
   ]
+  const offsets = seedOffsets()
   const next: SharedSpot[] = samples.map((sample) => {
+    const offset = offsets.find((item) => item.id === sample.id)
     const createdAt = new Date(now - sample.ageMin * 60_000).toISOString()
     const path = `${sample.ownerId}/${sample.id}.jpg`
     const signed = signDemoUrl(path, now)
@@ -314,8 +316,8 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
       id: sample.id,
       ownerId: sample.ownerId,
       status: 'open',
-      lat: sample.lat,
-      lng: sample.lng,
+      lat: sample.lat + (offset?.dLat ?? 0),
+      lng: sample.lng + (offset?.dLng ?? 0),
       accuracyM: 25,
       fillEtaMinutes: sample.fillEtaMinutes,
       vehicleClass: sample.vehicleClass,
