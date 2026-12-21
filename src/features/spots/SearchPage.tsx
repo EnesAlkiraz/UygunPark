@@ -357,8 +357,8 @@ export function SearchPage() {
 
   return (
     <Screen flush>
-      <div className="flex flex-col gap-2 pb-4">
-        <div className="z-[500] shrink-0 space-y-2 border-b border-slate-200/80 bg-white/95 px-4 py-2 shadow-sm backdrop-blur">
+      <div className="flex flex-col gap-3 overflow-y-auto pb-24">
+        <div className="z-[500] shrink-0 space-y-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
           {!online ? <OfflineBar /> : null}
           <div className="flex items-center gap-2">
             <span className="shrink-0 text-lg font-bold text-accent-dark">UygunPark</span>
@@ -403,7 +403,7 @@ export function SearchPage() {
             </button>
           </div>
           {locNote ? (
-            <p className="text-[13px] leading-snug text-muted" role="status">
+            <p className="py-0.5 text-[13px] leading-relaxed text-muted" role="status">
               {locNote}
             </p>
           ) : null}
@@ -553,6 +553,106 @@ export function SearchPage() {
           <p className="px-4 text-sm text-muted">Harita yüklenemedi; liste görünümü.</p>
         )}
 
+        {selected ? (
+          <article className={`${cardClass} mx-4 flex flex-col space-y-3`}>
+            <div className="relative flex min-h-11 items-center justify-end">
+              <button
+                className="flex size-11 items-center justify-center rounded-full text-ink active:bg-canvas"
+                type="button"
+                aria-label="Kartı kapat"
+                onClick={() => setSelectedId(null)}
+              >
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            {selected.photoUrl ? (
+              <img
+                className="h-[8.25rem] w-full rounded-2xl object-cover"
+                src={selected.photoUrl}
+                alt="Park yeri fotoğrafı"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <div className="flex h-[8.25rem] items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
+                Fotoğraf yok
+              </div>
+            )}
+            <div className="flex flex-col space-y-3">
+              <p className="text-base font-semibold leading-snug text-ink">
+                {VEHICLE_CLASS_LABELS[selected.vehicleClass]}
+              </p>
+              <DurationLabel
+                remainingMinutes={selected.remainingMinutes}
+                fillEtaMinutes={selected.fillEtaMinutes}
+                fillEtaLabel={FILL_ETA_LABELS[selected.fillEtaMinutes]}
+                distanceLabel={formatDistance(selected.distanceM)}
+              />
+              <p className="text-sm leading-relaxed text-muted">
+                Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]}
+              </p>
+            </div>
+            <div className="flex flex-col space-y-3">
+              {session.user.id === selected.ownerId ? (
+                <>
+                  <p className="text-sm leading-relaxed text-muted">Kendi ilanına park edemezsin.</p>
+                  <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
+                    İlanı iptal et
+                  </button>
+                </>
+              ) : trip ? (
+                <button className={buttonClass} type="button" onClick={() => setParkSpot(selected)}>
+                  Park ettim
+                </button>
+              ) : (
+                <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
+                  Yola çık
+                </button>
+              )}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <a
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-accent-dark underline"
+                  href={directionsUrl('google', selected.lat, selected.lng)}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Konuma git
+                </a>
+                <Link
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-accent-dark underline"
+                  to={`/ilan/${selected.id}`}
+                >
+                  İlan detayı
+                </Link>
+                {session.user.id === selected.ownerId || trip ? null : (
+                  <button
+                    className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink underline"
+                    type="button"
+                    onClick={() => setParkSpot(selected)}
+                  >
+                    Park ettim
+                  </button>
+                )}
+                {session.user.id === selected.ownerId ? null : (
+                  <button
+                    className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink underline"
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                  >
+                    Bildir
+                  </button>
+                )}
+              </div>
+              <p className="text-xs leading-relaxed text-muted">
+                İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
+                {formatAgeMinutes(selected.updatedAt, serverNowMs)}
+              </p>
+            </div>
+          </article>
+        ) : null}
+
         <div className="flex flex-col gap-2 px-4" role="list">
           {spots.length === 0 && status.kind !== 'loading' ? (
             <EmptyState title="Bu konumda, seçili araç sınıfına uygun açık ilan yok. Araç filtresini değiştirin veya Konumum ile 10 km içini yenileyin." />
@@ -592,104 +692,6 @@ export function SearchPage() {
           </button>
         ) : null}
 
-        {selected ? (
-          <article
-            className={`${cardClass} fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-h-[min(72dvh,36rem)] max-w-lg flex-col gap-3 overflow-y-auto`}
-          >
-            <div className="relative flex min-h-11 items-center justify-center">
-              <span className="h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
-              <button
-                className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-ink active:bg-canvas"
-                type="button"
-                aria-label="Kartı kapat"
-                onClick={() => setSelectedId(null)}
-              >
-                <svg className="size-5" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </button>
-            </div>
-            {selected.photoUrl ? (
-              <img
-                className="h-[8.25rem] w-full rounded-2xl object-cover"
-                src={selected.photoUrl}
-                alt="Park yeri fotoğrafı"
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              <div className="flex h-[8.25rem] items-center justify-center rounded-2xl bg-canvas text-sm text-muted">
-                Fotoğraf yok
-              </div>
-            )}
-            <div className="flex flex-col gap-1.5">
-              <p className="text-base font-semibold text-ink">{VEHICLE_CLASS_LABELS[selected.vehicleClass]}</p>
-              <DurationLabel
-                remainingMinutes={selected.remainingMinutes}
-                fillEtaMinutes={selected.fillEtaMinutes}
-                fillEtaLabel={FILL_ETA_LABELS[selected.fillEtaMinutes]}
-                distanceLabel={formatDistance(selected.distanceM)}
-              />
-              <p className="text-sm text-muted">Uzunluk: {LENGTH_BAND_LABELS[selected.lengthBand]}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {session.user.id === selected.ownerId ? (
-                <>
-                  <p className="text-xs text-muted">Kendi ilanına park edemezsin.</p>
-                  <button className={dangerButtonClass} type="button" onClick={() => void onCancel(selected)}>
-                    İlanı iptal et
-                  </button>
-                </>
-              ) : trip ? (
-                <button className={buttonClass} type="button" onClick={() => setParkSpot(selected)}>
-                  Park ettim
-                </button>
-              ) : (
-                <button className={buttonClass} type="button" onClick={() => void onStartTrip(selected)}>
-                  Yola çık
-                </button>
-              )}
-              <div className="flex flex-wrap items-center gap-x-1">
-                <a
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-accent-dark underline"
-                  href={directionsUrl('google', selected.lat, selected.lng)}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Konuma git
-                </a>
-                <Link
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-accent-dark underline"
-                  to={`/ilan/${selected.id}`}
-                >
-                  İlan detayı
-                </Link>
-                {session.user.id === selected.ownerId || trip ? null : (
-                  <button
-                    className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink underline"
-                    type="button"
-                    onClick={() => setParkSpot(selected)}
-                  >
-                    Park ettim
-                  </button>
-                )}
-                {session.user.id === selected.ownerId ? null : (
-                  <button
-                    className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink underline"
-                    type="button"
-                    onClick={() => setReportOpen(true)}
-                  >
-                    Bildir
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-muted">
-                İlan yaşı: {formatAgeMinutes(selected.createdAt, serverNowMs)} · Son güncelleme:{' '}
-                {formatAgeMinutes(selected.updatedAt, serverNowMs)}
-              </p>
-            </div>
-          </article>
-        ) : null}
         {selected && reportOpen ? (
           <ReportDialog
             busy={reportBusy}
