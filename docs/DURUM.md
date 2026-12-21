@@ -9,3 +9,4 @@
 - Kullanıcı metinleri sen dilinde.
 - Service worker kabuk önbelleği `CACHE_VERSION` 7.
 - Görsel dil: zemin `#F8FAFC`, birincil düğme `#047857`, harita kenardan kenara, süre rozetleri ve tek yeşil ana aksiyon.
+- Jetonlar kataloğunda kapak görselli ödül kartları var; kırık görselde yerel gradient yedek durur.

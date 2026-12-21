@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" width="800" height="360" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="giftSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="42%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="giftBox" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#A7F3D0"/>
+    </linearGradient>
+    <linearGradient id="giftLid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <radialGradient id="giftGlow" cx="50%" cy="36%" r="42%">
+      <stop offset="0%" stop-color="#D1FAE5" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#047857" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="360" fill="url(#giftSky)"/>
+  <circle cx="400" cy="150" r="170" fill="url(#giftGlow)"/>
+  <g fill="#ECFDF5" opacity="0.35">
+    <circle cx="96" cy="72" r="18"/>
+    <circle cx="704" cy="64" r="12"/>
+    <circle cx="128" cy="268" r="10"/>
+    <circle cx="676" cy="252" r="16"/>
+    <rect x="168" y="48" width="10" height="28" rx="5" transform="rotate(18 173 62)"/>
+    <rect x="612" y="86" width="10" height="28" rx="5" transform="rotate(-22 617 100)"/>
+    <rect x="86" y="168" width="8" height="22" rx="4" transform="rotate(32 90 179)"/>
+    <rect x="708" y="176" width="8" height="22" rx="4" transform="rotate(-28 712 187)"/>
+  </g>
+  <ellipse cx="400" cy="292" rx="168" ry="22" fill="#064E3B" opacity="0.28"/>
+  <g transform="translate(246 78)">
+    <rect x="28" y="92" width="252" height="168" rx="22" fill="url(#giftBox)"/>
+    <rect x="12" y="62" width="284" height="48" rx="16" fill="url(#giftLid)"/>
+    <rect x="142" y="62" width="24" height="198" fill="#F59E0B"/>
+    <rect x="12" y="78" width="284" height="16" fill="#FBBF24"/>
+    <path d="M154 62c-8-42-62-58-78-28-12 22 18 40 78 28z" fill="#FDE68A"/>
+    <path d="M154 62c8-42 62-58 78-28 12 22-18 40-78 28z" fill="#FCD34D"/>
+    <circle cx="154" cy="62" r="14" fill="#F59E0B"/>
+    <rect x="52" y="132" width="72" height="14" rx="7" fill="#6EE7B7"/>
+    <rect x="52" y="158" width="48" height="12" rx="6" fill="#A7F3D0"/>
+  </g>
+  <g fill="#FFFBEB">
+    <path d="M118 118l8 16 18 2-14 12 4 18-16-10-16 10 4-18-14-12 18-2z"/>
+    <path d="M668 132l6 12 14 2-10 10 3 14-13-8-13 8 3-14-10-10 14-2z"/>
+    <path d="M612 48l5 10 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/>
+  </g>
+</svg>
