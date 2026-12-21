@@ -281,7 +281,7 @@ export function awardDemoArrivalRewards(
   spotId: string,
   reservationId: string,
   now = Date.now(),
-): void {
+): number {
   const rowStore = requireStore(now)
   const spot = findDemoSpot(spotId)
   if (!spot || spot.ownerId === parkerId) throw new Error('işlem reddedildi')
@@ -291,8 +291,8 @@ export function awardDemoArrivalRewards(
   const ownerId = spot.ownerId
   const { low, high } = canonicalPair(parkerId, ownerId)
   if (pairBlocked(low, high, now, rowStore)) throw new Error('işlem reddedildi')
-  if (dailyEarnCount(parkerId, now, rowStore) >= DAILY_EARN_CAP) throw new Error('işlem reddedildi')
-  if (dailyEarnCount(ownerId, now, rowStore) >= DAILY_EARN_CAP) throw new Error('işlem reddedildi')
+  if (dailyEarnCount(parkerId, now, rowStore) >= DAILY_EARN_CAP) return 0
+  if (dailyEarnCount(ownerId, now, rowStore) >= DAILY_EARN_CAP) return 0
   if (spotEarnExists(spotId, 'park_earn', rowStore) || spotEarnExists(spotId, 'share_earn', rowStore)) {
     throw new Error('işlem reddedildi')
   }
@@ -325,6 +325,7 @@ export function awardDemoArrivalRewards(
   ]
   rowStore.pairs = [...rowStore.pairs, { low, high, spotId, createdAt }]
   persist()
+  return PARK_EARN
 }
 
 export function listDemoRewards(now = Date.now()): DemoReward[] {

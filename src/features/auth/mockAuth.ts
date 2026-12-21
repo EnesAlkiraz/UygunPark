@@ -1,6 +1,7 @@
 import { DEMO_ADMIN_EMAIL, DEMO_ADMIN_ID } from '@/features/admin/constants'
 import { registerDemoUserCreated } from '@/features/admin/demoUserState'
 import { CONSENT_VERSIONS } from '@/features/auth/constants'
+import { normalizeVehicleClass } from '@/constants/vehicleTypes'
 import {
   DEFAULT_DOOR_CLEARANCE,
   type AuthSession,
@@ -53,7 +54,12 @@ function hydrate(): void {
   const rawUsers = store.getItem(USERS_KEY)
   const rawSession = store.getItem(SESSION_KEY)
   try {
-    if (rawUsers) users = JSON.parse(rawUsers) as DemoUser[]
+    if (rawUsers) {
+      users = (JSON.parse(rawUsers) as DemoUser[]).map((user) => ({
+        ...user,
+        vehicleClass: normalizeVehicleClass(user.vehicleClass),
+      }))
+    }
     if (rawSession) session = JSON.parse(rawSession) as DemoSession
   } catch {
     users = []
@@ -164,7 +170,7 @@ async function ensureDemoAdminAccount(): Promise<void> {
       emailVerified: true,
       displayName: 'Yönetici',
       declaredAdult: true,
-      vehicleClass: 'binek',
+      vehicleClass: 'car',
       doorClearance: DEFAULT_DOOR_CLEARANCE,
       deletionRequested: false,
       consents: [

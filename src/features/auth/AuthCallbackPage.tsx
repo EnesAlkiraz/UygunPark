@@ -35,7 +35,7 @@ export function AuthCallbackPage() {
     }
     navigate(
       isProfileComplete(profile ?? { displayName: null, vehicleClass: null, declaredAdult: false })
-        ? '/profil'
+        ? '/harita'
         : '/profil/olustur',
       { replace: true },
     )

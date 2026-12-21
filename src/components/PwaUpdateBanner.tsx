@@ -3,7 +3,7 @@ import { buttonClass } from '@/components/Screen'
 import { PWA } from '@/lib/i18n/tr'
 import { applyServiceWorkerUpdate, registerServiceWorker } from '@/lib/registerServiceWorker'
 
-export function PwaUpdateBanner() {
+export function PwaUpdateBanner({ aboveNav = false }: { aboveNav?: boolean }) {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null)
 
   useEffect(() => {
@@ -20,7 +20,11 @@ export function PwaUpdateBanner() {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-accent/30 bg-surface px-4 py-3 shadow-lg"
+      className={`fixed inset-x-3 z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-accent/30 bg-surface px-4 py-3 shadow-lg ${
+        aboveNav
+          ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+      }`}
       role="status"
       aria-live="polite"
     >

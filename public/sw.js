@@ -1,5 +1,5 @@
 /* UygunPark — yalnızca uygulama kabuğu; hassas / canlı / tile verisi önbelleğe alınmaz. */
-const CACHE_VERSION = 5
+const CACHE_VERSION = 7
 const SHELL_CACHE = `uygunpark-shell-v${CACHE_VERSION}`
 
 const PRECACHE_URLS = [
@@ -23,10 +23,19 @@ const NEVER_CACHE = [
 ]
 
 function shouldNeverCache(url) {
-  if (url.origin !== self.location.origin && NEVER_CACHE.some((re) => re.test(url.href))) {
+  if (NEVER_CACHE.some((re) => re.test(url.href))) {
     return true
   }
-  if (url.pathname.startsWith('/auth/') || url.pathname.includes('token')) {
+  if (/supabase/i.test(url.hostname)) {
+    return true
+  }
+  if (
+    url.pathname.startsWith('/auth/') ||
+    url.pathname.startsWith('/rest/') ||
+    url.pathname.startsWith('/realtime/') ||
+    url.pathname.startsWith('/storage/') ||
+    url.pathname.includes('token')
+  ) {
     return true
   }
   return false
@@ -67,6 +76,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
   if (shouldNeverCache(url)) return
+  if (request.cache === 'only-if-cached') return
 
   if (request.mode === 'navigate') {
     event.respondWith(

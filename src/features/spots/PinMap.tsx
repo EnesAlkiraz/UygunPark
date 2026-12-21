@@ -100,7 +100,7 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
           ref={hostRef}
           className="h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner sm:h-56"
           role="application"
-          aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarlayın."
+          aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarla."
         />
         {onLocate ? (
           <button
@@ -118,7 +118,7 @@ export function PinMap({ lat, lng, onMove, recenterKey = 0, onLocate, locating =
         <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
           OpenStreetMap
         </a>{' '}
-        katkıda bulunanlar · Pini sürükleyerek düzeltin
+        katkıda bulunanlar · Pini sürükleyerek düzelt
       </p>
     </div>
   )

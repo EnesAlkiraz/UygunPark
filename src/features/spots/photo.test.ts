@@ -11,7 +11,8 @@ describe('fotoğraf kapısı', () => {
   })
 
   it('MIME, boyut ve çözünürlük sınırını uygular', () => {
-    expect(photoInputIssue({ type: 'image/heic', size: 20 })).toMatch(/HEIC/)
+    expect(photoInputIssue({ type: 'image/heic', size: 20 })).toBeNull()
+    expect(photoInputIssue({ type: 'image/heif', size: 20, name: 'park.heif' })).toBeNull()
     expect(photoInputIssue({ type: 'image/gif', size: 20 })).toMatch(/Yalnızca/)
     expect(photoInputIssue({ type: 'image/jpeg', size: 9_000_000 })).toMatch(/boyutu/)
     expect(photoInputIssue({ type: 'image/png', size: 1000 })).toBeNull()

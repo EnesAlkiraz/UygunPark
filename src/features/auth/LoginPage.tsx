@@ -35,7 +35,7 @@ export function LoginPage() {
         next[key] = issue.message
       }
       setFieldErrors(next)
-      setStatus(errorStatus('Formu kontrol edin.'))
+      setStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setFieldErrors({})
@@ -82,10 +82,10 @@ export function LoginPage() {
         </button>
       </form>
       <p className="text-sm text-muted">
-        Hesabın yok mu? <Link className="text-accent underline" to="/kayit">Kayıt ol</Link>
+        Hesabın yok mu? <Link className="font-medium text-accent-dark underline" to="/kayit">Kayıt ol</Link>
       </p>
       <p className="text-sm text-muted">
-        <Link className="text-accent underline" to="/parola-unuttum">
+        <Link className="font-medium text-accent-dark underline" to="/parola-unuttum">
           Parolamı unuttum
         </Link>
       </p>

@@ -26,12 +26,24 @@ function boundsToPayload(bounds: LatLngBounds): MapBounds {
   }
 }
 
+const PIN_HIT_PX = 44
+
 function userDotIcon(leaflet: typeof import('leaflet')) {
   return leaflet.divIcon({
     className: '',
-    html: `<span style="display:block;width:18px;height:18px;border-radius:9999px;border:3px solid #fff;background:#2563eb;box-shadow:0 0 0 8px rgba(37,99,235,.28),0 1px 6px rgba(0,0,0,.35)"></span>`,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
+    html: `<span style="display:flex;width:${PIN_HIT_PX}px;height:${PIN_HIT_PX}px;align-items:center;justify-content:center"><span style="display:block;width:18px;height:18px;border-radius:9999px;border:3px solid #fff;background:#2563eb;box-shadow:0 0 0 8px rgba(37,99,235,.28),0 1px 6px rgba(0,0,0,.35)"></span></span>`,
+    iconSize: [PIN_HIT_PX, PIN_HIT_PX],
+    iconAnchor: [PIN_HIT_PX / 2, PIN_HIT_PX / 2],
+  })
+}
+
+function spotPinIcon(leaflet: typeof import('leaflet'), color: string, selected: boolean) {
+  const pin = selected ? 26 : 22
+  return leaflet.divIcon({
+    className: '',
+    html: `<span style="display:flex;width:${PIN_HIT_PX}px;height:${PIN_HIT_PX}px;align-items:center;justify-content:center"><span style="display:block;width:${pin}px;height:${pin}px;border-radius:9999px;border:3px solid #fff;background:${color};box-shadow:0 1px 4px rgba(0,0,0,.35)"></span></span>`,
+    iconSize: [PIN_HIT_PX, PIN_HIT_PX],
+    iconAnchor: [PIN_HIT_PX / 2, PIN_HIT_PX / 2],
   })
 }
 
@@ -118,15 +130,12 @@ export function SpotMap({
         }
         for (const spot of spotsRef.current) {
           const color = pinColorForRemaining(spot.remainingMinutes)
-          const icon = leaflet.divIcon({
-            className: '',
-            html: `<span style="display:block;width:14px;height:14px;border-radius:9999px;border:2px solid #fff;background:${color};box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`,
-            iconSize: [14, 14],
-            iconAnchor: [7, 7],
+          const selected = spot.id === selectedIdRef.current
+          const marker = leaflet.marker([spot.lat, spot.lng], {
+            icon: spotPinIcon(leaflet, color, selected),
           })
-          const marker = leaflet.marker([spot.lat, spot.lng], { icon })
           marker.on('click', () => onSelectRef.current(spot.id))
-          if (spot.id === selectedIdRef.current) marker.setZIndexOffset(500)
+          if (selected) marker.setZIndexOffset(500)
           marker.addTo(markers)
         }
 
@@ -157,15 +166,12 @@ export function SpotMap({
       layer.clearLayers()
       for (const spot of spots) {
         const color = pinColorForRemaining(spot.remainingMinutes)
-        const icon = leaflet.divIcon({
-          className: '',
-          html: `<span style="display:block;width:14px;height:14px;border-radius:9999px;border:2px solid #fff;background:${color};box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`,
-          iconSize: [14, 14],
-          iconAnchor: [7, 7],
+        const selected = spot.id === selectedId
+        const marker = leaflet.marker([spot.lat, spot.lng], {
+          icon: spotPinIcon(leaflet, color, selected),
         })
-        const marker = leaflet.marker([spot.lat, spot.lng], { icon })
         marker.on('click', () => onSelect(spot.id))
-        if (spot.id === selectedId) marker.setZIndexOffset(500)
+        if (selected) marker.setZIndexOffset(500)
         marker.addTo(layer)
       }
     })()
@@ -205,16 +211,40 @@ export function SpotMap({
   }, [userLat, userLng, locateNonce])
 
   return (
-    <div className="flex flex-col gap-1 px-4">
-      <div ref={hostRef} className="h-64 w-full rounded-md border border-muted/30 sm:h-80" />
-      <p className="text-xs text-muted">
-        ©{' '}
-        <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
-          OpenStreetMap
-        </a>{' '}
-        katkıda bulunanlar
-        {userLat !== null && userLng !== null ? ' · Mavi nokta konumunuz' : ''}
-      </p>
+    <div className="flex flex-col gap-2">
+      <div
+        ref={hostRef}
+        className="h-[min(62dvh,34rem)] min-h-80 w-full rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
+      />
+      <div className="flex flex-col gap-1.5 px-4">
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink" aria-label="Pin renkleri">
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-accent" aria-hidden />
+            10 dk üzeri
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-amber-500" aria-hidden />
+            5–10 dk
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-orange-500" aria-hidden />
+            5 dk altı
+          </li>
+          {userLat !== null && userLng !== null ? (
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-blue-600" aria-hidden />
+              Konumun
+            </li>
+          ) : null}
+        </ul>
+        <p className="text-[13px] text-muted">
+          ©{' '}
+          <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
+            OpenStreetMap
+          </a>{' '}
+          katkıda bulunanlar
+        </p>
+      </div>
     </div>
   )
 }

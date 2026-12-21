@@ -34,21 +34,26 @@ export const PERMISSIONS = {
   locationWhy:
     'Konum yalnızca bu işlem için alınır; arka planda izlenmez ve sunucuda sürekli saklanmaz.',
   locationDenied:
-    'Konum izni verilmedi. Tarayıcı ayarlarından UygunPark için konuma izin verin veya haritada pini elle ayarlayın.',
+    'Konum izni verilmedi. Tarayıcı ayarlarından UygunPark için konuma izin ver veya haritada pini elle ayarla.',
   cameraWhy: 'Fotoğraf paylaşım için gerekir; EXIF ve GPS bilgisi temizlenir.',
-  cameraDenied: 'Kamera veya galeri erişimi kapalıysa tarayıcı izinlerini kontrol edin.',
+  cameraDenied: 'Kamera veya galeri erişimi kapalıysa tarayıcı izinlerini kontrol et.',
 } as const
 
 export const TRIP = {
-  heading: 'Yola çıkıyorsunuz',
+  heading: 'Yola çıkıyorsun',
   noGuarantee:
-    'Park yeri garanti değildir; başkası dolmuş olabilir. Süre dolmadan varın veya yolculuğu iptal edin.',
+    'Park yeri garanti değildir; başkası dolmuş olabilir. Süre dolmadan var veya yolculuğu iptal et.',
 } as const
+
+function readSupportEmail(): string {
+  const raw = import.meta.env.VITE_SUPPORT_EMAIL?.trim() ?? ''
+  return raw.includes('@') ? raw : ''
+}
 
 export const SUPPORT = {
   title: 'Destek',
   hint: 'Uygulama içi form kayıt tutar; acil durumlarda e-posta da kullanılabilir.',
-  email: 'destek@uygunpark.demo',
+  email: readSupportEmail(),
 } as const
 
 export const LEGAL = {
@@ -66,7 +71,7 @@ export const PWA = {
   updateAction: 'Güncelle',
   iosInstallTitle: 'iPhone’da ana ekrana ekle',
   iosInstallSteps:
-    'Safari’de Paylaş (kare ve ok) simgesine dokun, ardından «Ana Ekrana Ekle»yi seçin. Kurulum istemi otomatik gösterilmez.',
+    'Safari’de Paylaş (kare ve ok) simgesine dokun, ardından «Ana Ekrana Ekle»yi seç. Kurulum istemi otomatik gösterilmez.',
   iosInstallDismiss: 'Tamam',
   offlineTitle: 'Çevrimdışı',
   offlineBody:
@@ -76,13 +81,13 @@ export const PWA = {
 
 export const ASYNC = {
   loading: 'Yükleniyor…',
-  offline: 'Çevrimdışısınız. Bağlantı gelince sayfa yenilenebilir.',
+  offline: 'Çevrimdışısın. Bağlantı gelince sayfa yenilenebilir.',
   offlineShare: 'Çevrimdışı. Paylaşım bağlantı gelince gönderilir.',
   emptySpots: 'Bu alanda uygun açık ilan yok.',
   emptyLedger: 'Henüz jeton hareketi yok.',
   emptyCatalog: 'Aktif ödül yok veya stok tükendi.',
   emptyShare: 'Henüz paylaşılmış ilan yok.',
-  errorGeneric: 'Bir şeyler ters gitti. Tekrar deneyin.',
+  errorGeneric: 'Bir şeyler ters gitti. Tekrar dene.',
 } as const
 
 export function formatInteger(value: number): string {

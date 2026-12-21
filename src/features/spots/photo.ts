@@ -1,4 +1,10 @@
-import { PHOTO_MAX_EDGE, PHOTO_MAX_INPUT_BYTES, PHOTO_MAX_OUTPUT_BYTES, PHOTO_MIME } from '@/features/spots/constants'
+import {
+  PHOTO_HEIC_HINT,
+  PHOTO_MAX_EDGE,
+  PHOTO_MAX_INPUT_BYTES,
+  PHOTO_MAX_OUTPUT_BYTES,
+  PHOTO_MIME,
+} from '@/features/spots/constants'
 
 export type EncodedPhoto = {
   blob: Blob
@@ -6,12 +12,20 @@ export type EncodedPhoto = {
   height: number
 }
 
-export function photoInputIssue(file: { type: string; size: number }): string | null {
-  if (file.type === 'image/heic' || file.type === 'image/heif') {
-    return 'HEIC bu demoda yok. JPEG veya PNG seçin.'
-  }
-  if (!PHOTO_MIME.some((mime) => mime === file.type)) {
-    return 'Yalnızca JPEG, PNG veya WebP.'
+const HEIC_MIME = ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'] as const
+
+export function isHeicPhoto(file: { type: string; name?: string }): boolean {
+  const mime = file.type.trim().toLowerCase()
+  if (HEIC_MIME.some((item) => item === mime)) return true
+  const name = file.name?.trim().toLowerCase() ?? ''
+  return name.endsWith('.heic') || name.endsWith('.heif')
+}
+
+export function photoInputIssue(file: { type: string; size: number; name?: string }): string | null {
+  const heic = isHeicPhoto(file)
+  const mime = file.type.trim().toLowerCase()
+  if (!heic && mime && !PHOTO_MIME.some((item) => item === mime)) {
+    return 'Yalnızca JPEG, PNG, WebP veya HEIC.'
   }
   if (file.size <= 0 || file.size > PHOTO_MAX_INPUT_BYTES) return 'Dosya boyutu sınırı aşıldı.'
   return null
@@ -41,7 +55,13 @@ export async function recodePhoto(file: File): Promise<EncodedPhoto> {
   if (issue) throw new Error(issue)
   if (typeof document === 'undefined') throw new Error('Görsel işlenemedi.')
 
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch {
+    if (isHeicPhoto(file) || !file.type) throw new Error(PHOTO_HEIC_HINT)
+    throw new Error('Görsel işlenemedi.')
+  }
   try {
     const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height))
     const width = Math.max(1, Math.round(bitmap.width * scale))

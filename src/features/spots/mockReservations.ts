@@ -118,9 +118,9 @@ export async function startDemoDeparture(
     throw new Error('İlan başka bir kullanıcıya kilitli.')
   }
   if (spot.status !== 'open') throw new Error('İlan kilitlenemedi.')
-  if (spot.ownerId === userId) throw new Error('Kendi ilanınızı kilitleyemezsiniz.')
+  if (spot.ownerId === userId) throw new Error('Kendi ilanını kilitleyemezsin.')
 
-  if (activeForUser(userId, now)) throw new Error('Zaten aktif bir yolculuğunuz var.')
+  if (activeForUser(userId, now)) throw new Error('Zaten aktif bir yolculuğun var.')
 
   if (
     reservations.some(
@@ -200,12 +200,12 @@ export async function confirmDemoArrival(
   idempotencyKey: string,
   input: { lat: number; lng: number; accuracyM: number; bypass: boolean },
   now = Date.now(),
-): Promise<void> {
+): Promise<number> {
   hydrate()
   sweepDue(now)
   const row = reservations.find((item) => item.id === reservationId && item.userId === userId)
   if (!row) throw new Error('Rezervasyon bulunamadı.')
-  if (row.status === 'arrived') return
+  if (row.status === 'arrived') return 0
   if (row.status !== 'active' || Date.parse(row.expiresAt) <= now) {
     throw new Error('Kilit süresi dolmuş.')
   }
@@ -215,13 +215,14 @@ export async function confirmDemoArrival(
     const distanceIssue = arrivalDistanceIssue(input.lat, input.lng, row.lat, row.lng, false)
     if (distanceIssue) throw new Error(distanceIssue)
   }
-  awardDemoArrivalRewards(userId, row.spotId, reservationId, now)
+  const tokensAwarded = awardDemoArrivalRewards(userId, row.spotId, reservationId, now)
   reservations = reservations.map((item) =>
     item.id === reservationId ? { ...item, status: 'arrived' } : item,
   )
   setDemoSpotStatus(row.spotId, 'closed')
   persist()
   remember('confirm_arrival', idempotencyKey, row)
+  return tokensAwarded
 }
 
 export async function confirmDemoPark(
@@ -239,7 +240,7 @@ export async function confirmDemoPark(
   sweepDue(now)
   const spot = findDemoSpot(spotId)
   if (!spot || spot.status === 'closed') throw new Error('İlan kapanmış veya bulunamadı.')
-  if (spot.ownerId === userId) throw new Error('Kendi ilanınıza park edemezsiniz.')
+  if (spot.ownerId === userId) throw new Error('Kendi ilanına park edemezsin.')
   if (input.photoBytes <= 0) throw new Error('Fotoğraf gerekli.')
 
   const accuracyIssue = arrivalAccuracyIssue(input.accuracyM, arrivalAccuracyLimitM(true))
@@ -248,7 +249,7 @@ export async function confirmDemoPark(
   if (distanceIssue) throw new Error(distanceIssue)
 
   const active = activeForUser(userId, now)
-  if (active && active.spotId !== spotId) throw new Error('Zaten aktif bir yolculuğunuz var.')
+  if (active && active.spotId !== spotId) throw new Error('Zaten aktif bir yolculuğun var.')
 
   if (spot.status === 'locked') {
     const lock = reservations.find(
@@ -261,7 +262,7 @@ export async function confirmDemoPark(
   }
 
   const reservationId = active?.spotId === spotId ? active.id : crypto.randomUUID()
-  awardDemoArrivalRewards(userId, spotId, reservationId, now)
+  const tokensAwarded = awardDemoArrivalRewards(userId, spotId, reservationId, now)
 
   if (!active || active.spotId !== spotId) {
     const row: DemoReservation = {
@@ -287,5 +288,5 @@ export async function confirmDemoPark(
   if (!saved) throw new Error('Varış kaydedilemedi.')
   persist()
   remember('confirm_park', idempotencyKey, saved)
-  return { reservationId, tokensAwarded: 1 }
+  return { reservationId, tokensAwarded }
 }

@@ -24,9 +24,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-3 px-6">
           <h1 className="text-2xl font-semibold text-danger">Bir şeyler ters gitti</h1>
-          <p className="text-muted">Sayfayı yenileyip yeniden deneyin.</p>
+          <p className="text-muted">Sayfayı yenileyip yeniden dene.</p>
           <button
-            className="w-fit rounded-md bg-accent px-4 py-2 text-surface"
+            className="w-fit rounded-md bg-cta px-4 py-2 text-surface"
             type="button"
             onClick={() => this.setState({ hasError: false })}
           >

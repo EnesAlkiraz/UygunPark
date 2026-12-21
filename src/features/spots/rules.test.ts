@@ -24,7 +24,7 @@ describe('paylaşım kuralları', () => {
 
   it('günlük tavan ve bekleme süresini tutar', () => {
     const now = 1_000_000
-    expect(publishBlock(now, [now - 1000])).toBe('Kısa süre bekleyin.')
+    expect(publishBlock(now, [now - 1000])).toBe('Kısa süre bekle.')
     expect(publishBlock(now, [now - 30_000])).toBeNull()
     const today = [0, 1, 2, 3, 4].map((item) => now - 60_000 - item)
     expect(publishBlock(now, today)).toBe('Günlük ilan sınırına ulaşıldı.')

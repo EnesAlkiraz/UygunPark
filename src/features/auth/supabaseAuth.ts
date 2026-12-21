@@ -2,13 +2,13 @@ import { CONSENT_VERSIONS } from '@/features/auth/constants'
 import { clearProfileExtras, readProfileExtras, writeProfileExtras } from '@/features/auth/extras'
 import { authRedirectUrl } from '@/lib/redirect'
 import { getSupabaseClient } from '@/lib/supabase'
+import { VEHICLE_CLASSES } from '@/constants/vehicleTypes'
 import { fromDbVehicle, toDbVehicle } from '@/features/profile/vehicle'
 import {
   DEFAULT_DOOR_CLEARANCE,
   type AuthSession,
   type ConsentKey,
   type ConsentRecord,
-  type DbLengthBand,
   type DbVehicleClass,
   type Profile,
   type ProfileDraft,
@@ -23,7 +23,7 @@ const profileRowSchema = z.object({
 })
 
 const vehicleRowSchema = z.object({
-  vehicle_class: z.enum(['motorcycle', 'car', 'suv']),
+  vehicle_class: z.enum(VEHICLE_CLASSES),
   length_band: z.enum(['lt_4m', 'm_4_to_4_5', 'gt_4_5']),
 })
 
@@ -161,7 +161,7 @@ export async function supabaseLoadProfile(userId: string): Promise<Profile> {
   const profile = profileData ? profileRowSchema.parse(profileData) : { id: userId, display_name: null, declared_adult: false }
   const vehicle = Array.isArray(vehicleData) && vehicleData[0] ? vehicleRowSchema.safeParse(vehicleData[0]) : null
   const dbVehicle = vehicle?.success
-    ? fromDbVehicle(vehicle.data.vehicle_class as DbVehicleClass, vehicle.data.length_band as DbLengthBand)
+    ? fromDbVehicle(vehicle.data.vehicle_class as DbVehicleClass)
     : null
   const consents: ConsentRecord[] = Array.isArray(consentData)
     ? consentData.flatMap((row) => {

@@ -10,6 +10,8 @@
   --color-mint: #ecfdf5;
   --color-accent: #10b981;
   --color-accent-dark: #059669;
+  --color-cta: #047857;
+  --color-cta-hover: #065f46;
   --color-danger: #b42318;
 }
 
@@ -28,4 +30,37 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-accent-dark);
   outline-offset: 2px;
+}
+
+.leaflet-control-zoom.leaflet-bar {
+  overflow: visible !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.leaflet-control-zoom.leaflet-bar a,
+.leaflet-touch .leaflet-control-zoom.leaflet-bar a {
+  display: flex !important;
+  width: 44px !important;
+  height: 44px !important;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 8px !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 9999px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08) !important;
+  color: #0f172a !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+}
+
+.leaflet-control-zoom.leaflet-bar a:last-child {
+  margin-bottom: 0 !important;
+}
+
+.leaflet-control-zoom.leaflet-bar a:hover {
+  background: #f8fafc !important;
+  color: #0f172a !important;
 }

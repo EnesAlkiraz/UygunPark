@@ -236,7 +236,7 @@ export async function adminSuspendDemoUser(
     {
       id: crypto.randomUUID(),
       userId: targetId,
-      message: `Hesabınız askıya alındı: ${reason.slice(0, 120)}`,
+      message: `Hesabın askıya alındı: ${reason.slice(0, 120)}`,
       severity: 'warn',
       dismissedAt: null,
       createdAt: new Date().toISOString(),

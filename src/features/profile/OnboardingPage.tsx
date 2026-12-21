@@ -9,7 +9,7 @@ export function OnboardingPage() {
   const navigate = useNavigate()
 
   if (profile && isProfileComplete(profile)) {
-    return <Navigate to="/profil" replace />
+    return <Navigate to="/harita" replace />
   }
 
   return (
@@ -20,7 +20,7 @@ export function OnboardingPage() {
         submitLabel="Profili kaydet"
         onSave={async (draft) => {
           await saveProfile(draft)
-          navigate('/profil', { replace: true })
+          navigate('/harita', { replace: true })
         }}
       />
     </Screen>

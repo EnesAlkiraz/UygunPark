@@ -18,9 +18,9 @@ import {
   LENGTH_BAND_LABELS,
   VEHICLE_CLASS_LABELS,
 } from '@/features/spots/constants'
-import { formatCoord } from '@/features/spots/location'
 import { directionsUrl, readMapApp } from '@/features/spots/mapNavigation'
 import { remainingFillMinutes, type RawSpotRow } from '@/features/spots/searchLogic'
+import { DAILY_CAP_NOTICE } from '@/features/spots/reservationService'
 import { fetchSpotDetail } from '@/features/spots/searchService'
 import { cancelSpot, reportInvalidSpot } from '@/features/spots/spotService'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
@@ -111,10 +111,14 @@ export function SpotDetailPage() {
             fillEtaLabel={FILL_ETA_LABELS[spot.fillEtaMinutes]}
           />
           <p className="text-sm text-muted">Uzunluk: {LENGTH_BAND_LABELS[spot.lengthBand]}</p>
-          <p className="text-sm text-muted">Konum: {formatCoord(spot.lat, spot.lng)}</p>
           <FormNotice status={status} />
+          {session.user.id === spot.ownerId ? null : (
+            <button className={buttonClass} type="button" onClick={() => setParkOpen(true)}>
+              Park ettim
+            </button>
+          )}
           <a
-            className={`${buttonClass} text-center`}
+            className={`${secondaryButtonClass} text-center`}
             href={googleHref}
             rel="noreferrer"
             target="_blank"
@@ -131,20 +135,15 @@ export function SpotDetailPage() {
           </a>
           {session.user.id === spot.ownerId ? (
             <>
-              <p className="text-xs text-muted">Kendi ilanınıza park edemezsiniz.</p>
+              <p className="text-xs text-muted">Kendi ilanına park edemezsin.</p>
               <button className={dangerButtonClass} type="button" onClick={() => void onCancel()}>
                 İlanı iptal et
               </button>
             </>
           ) : (
-            <>
-              <button className={buttonClass} type="button" onClick={() => setParkOpen(true)}>
-                Park ettim
-              </button>
-              <button className={secondaryButtonClass} type="button" onClick={() => setReportOpen(true)}>
-                Bildir
-              </button>
-            </>
+            <button className={secondaryButtonClass} type="button" onClick={() => setReportOpen(true)}>
+              Bildir
+            </button>
           )}
         </article>
       ) : null}
@@ -158,7 +157,7 @@ export function SpotDetailPage() {
             try {
               await reportInvalidSpot(session.user.id, spot.id, { reason, note })
               setReportOpen(false)
-              setStatus(successStatus('Bildiriminiz alındı. Teşekkürler.'))
+              setStatus(successStatus('Bildirimin alındı. Teşekkürler.'))
             } finally {
               setReportBusy(false)
             }
@@ -173,7 +172,9 @@ export function SpotDetailPage() {
           onSuccess={(tokensAwarded) => {
             setParkOpen(false)
             setSpot(null)
-            setStatus(successStatus(`+${tokensAwarded} jeton kazandınız`))
+            setStatus(
+              successStatus(tokensAwarded > 0 ? `+${tokensAwarded} jeton kazandın` : DAILY_CAP_NOTICE),
+            )
           }}
         />
       ) : null}

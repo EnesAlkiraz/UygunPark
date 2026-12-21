@@ -1,7 +1,12 @@
-export type { PublicEnv } from '@/lib/env'
+import type { VehicleClass } from '@/constants/vehicleTypes'
 
-export const VEHICLE_CLASSES = ['binek', 'sedan', 'suv', 'ticari'] as const
-export type VehicleClass = (typeof VEHICLE_CLASSES)[number]
+export type { PublicEnv } from '@/lib/env'
+export {
+  VEHICLE_CLASSES,
+  VEHICLE_CLASS_LABELS,
+  type VehicleClass,
+  type DbVehicleClass,
+} from '@/constants/vehicleTypes'
 
 export const DOOR_CLEARANCES = ['dar', 'normal', 'genis'] as const
 export type DoorClearance = (typeof DOOR_CLEARANCES)[number]
@@ -44,5 +49,4 @@ export type ProfileDraft = {
   declaredAdult: boolean
 }
 
-export type DbVehicleClass = 'motorcycle' | 'car' | 'suv'
 export type DbLengthBand = 'lt_4m' | 'm_4_to_4_5' | 'gt_4_5'

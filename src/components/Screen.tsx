@@ -8,7 +8,7 @@ type ScreenProps = {
 }
 
 export const cardClass =
-  'rounded-2xl border border-slate-100 bg-surface p-4 shadow-md'
+  'rounded-2xl border border-slate-200/80 bg-surface p-4 shadow-sm'
 
 export function Screen({ title, children, flush }: ScreenProps) {
   return (
@@ -28,7 +28,7 @@ export function Screen({ title, children, flush }: ScreenProps) {
 export const fieldClass =
   'min-h-11 w-full rounded-2xl border border-slate-200 bg-surface px-3 text-base text-ink transition-all duration-200 focus:border-accent focus:ring-2 focus:ring-accent/20'
 export const buttonClass =
-  'min-h-11 w-full rounded-2xl bg-gradient-to-r from-accent to-accent-dark px-4 font-semibold text-white shadow-md transition-all duration-200 active:scale-95 disabled:opacity-60'
+  'min-h-11 w-full rounded-2xl bg-cta px-4 font-semibold text-white shadow-sm transition-all duration-200 hover:bg-cta-hover active:scale-95 disabled:opacity-60'
 export const secondaryButtonClass =
   'min-h-11 w-full rounded-2xl border border-slate-200 bg-surface px-4 font-medium text-ink transition-all duration-200 active:scale-95 disabled:opacity-60'
 export const dangerButtonClass =

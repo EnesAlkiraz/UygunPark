@@ -53,7 +53,7 @@ describe('demo ilan', () => {
   it('bekleme, günlük sınır ve hatalı kayıt temizliğini uygular', async () => {
     let now = Date.parse('2026-12-18T08:00:00.000Z')
     await shareDemoSpot(draft(), now)
-    await expect(shareDemoSpot(draft(), now + 1000)).rejects.toThrow('Kısa süre bekleyin.')
+    await expect(shareDemoSpot(draft(), now + 1000)).rejects.toThrow('Kısa süre bekle.')
 
     now += 21_000
     for (let index = 0; index < 4; index += 1) {

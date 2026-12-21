@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { DOOR_CLEARANCE_LABELS, VEHICLE_LABELS, VERI_KULLANIM_NOTU } from '@/features/auth/constants'
+import { VEHICLE_CLASS_LABELS, VEHICLE_CLASSES } from '@/constants/vehicleTypes'
+import { DOOR_CLEARANCE_LABELS, VERI_KULLANIM_NOTU } from '@/features/auth/constants'
 import { profileSchema } from '@/features/auth/schemas'
 import { FieldError, FormNotice } from '@/components/FormNotice'
 import { buttonClass, fieldClass } from '@/components/Screen'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import { toUserMessage } from '@/lib/userMessage'
-import { DEFAULT_DOOR_CLEARANCE, DOOR_CLEARANCES, VEHICLE_CLASSES, type Profile, type ProfileDraft } from '@/types'
+import { DEFAULT_DOOR_CLEARANCE, DOOR_CLEARANCES, type Profile, type ProfileDraft } from '@/types'
 
 type ProfileFormProps = {
   profile: Profile | null
@@ -36,7 +37,7 @@ export function ProfileForm({ profile, submitLabel, onSave }: ProfileFormProps) 
         next[key] = issue.message
       }
       setFieldErrors(next)
-      setStatus(errorStatus('Formu kontrol edin.'))
+      setStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setFieldErrors({})
@@ -65,15 +66,23 @@ export function ProfileForm({ profile, submitLabel, onSave }: ProfileFormProps) 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Araç sınıfı</legend>
         {VEHICLE_CLASSES.map((value) => (
-          <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
+          <label
+            key={value}
+            className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+              vehicleClass === value
+                ? 'border-accent-dark bg-mint font-medium text-ink'
+                : 'border-slate-200 bg-surface text-ink'
+            }`}
+          >
             <input
+              className="sr-only"
               type="radio"
               name="vehicleClass"
               value={value}
               checked={vehicleClass === value}
               onChange={() => setVehicleClass(value)}
             />
-            {VEHICLE_LABELS[value]}
+            {VEHICLE_CLASS_LABELS[value]}
           </label>
         ))}
         <FieldError message={fieldErrors.vehicleClass} />

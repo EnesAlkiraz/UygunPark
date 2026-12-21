@@ -8,12 +8,7 @@ export { AYDINLATMA_METNI, KULLANIM_METNI } from '@/lib/i18n/tr'
 export const VERI_KULLANIM_NOTU =
   'Profilde ad, araç sınıfı ve kapı payı tutulur. Jeton ve konum hizmeti hesabınla ilişkilendirilir ve güvenli şekilde saklanır.'
 
-export const VEHICLE_LABELS = {
-  binek: 'Binek',
-  sedan: 'Sedan',
-  suv: 'SUV',
-  ticari: 'Ticari',
-} as const
+export { VEHICLE_CLASS_LABELS as VEHICLE_LABELS } from '@/constants/vehicleTypes'
 
 export const DOOR_CLEARANCE_LABELS = {
   dar: 'Dar (yaklaşık 50 cm)',

@@ -23,33 +23,33 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-surface/90 shadow-sm backdrop-blur-md">
-      <div className="mx-auto flex min-h-14 max-w-lg items-center gap-3 px-4">
+      <div className="mx-auto flex min-h-14 max-w-lg items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <Link
-          className="shrink-0 bg-gradient-to-r from-accent to-accent-dark bg-clip-text text-lg font-bold tracking-tight text-transparent"
+          className="shrink-0 text-lg font-bold tracking-tight text-accent-dark"
           to={session ? '/harita' : '/'}
           aria-label="UygunPark ana sayfa"
         >
           UygunPark
         </Link>
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
           {loading ? <span className="text-sm text-muted">…</span> : null}
           {session ? (
             <>
               <span
-                className="hidden max-w-[7rem] truncate text-xs font-medium text-slate sm:inline sm:max-w-none sm:text-sm"
+                className="hidden max-w-[6.5rem] truncate text-xs font-medium text-slate min-[380px]:inline sm:max-w-none sm:text-sm"
                 title="Aktif araç sınıfı"
               >
                 {vehicleLabel(profile?.vehicleClass)}
               </span>
               <span
-                className="rounded-full bg-gradient-to-r from-accent to-accent-dark px-2.5 py-1 text-xs font-semibold text-white shadow-sm"
+                className="rounded-full bg-cta px-2.5 py-1 text-xs font-semibold text-white"
                 title="Jeton bakiyesi"
               >
                 {balanceLoading ? '…' : formatTokenBalance(balance)}
               </span>
               <Link
                 to="/profil"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark ring-2 ring-accent/20 transition-all active:scale-95"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark ring-2 ring-accent/20 transition-all active:scale-95"
                 aria-label="Profil"
               >
                 {initials(profile?.displayName, session.user.email)}
@@ -64,7 +64,7 @@ export function AppHeader() {
                 Giriş
               </Link>
               <Link
-                className="min-h-11 content-center rounded-full bg-gradient-to-r from-accent to-accent-dark px-4 text-sm font-semibold text-white shadow-sm transition-all active:scale-95"
+                className="min-h-11 content-center rounded-full bg-cta px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-cta-hover active:scale-95"
                 to="/kayit"
               >
                 Kayıt

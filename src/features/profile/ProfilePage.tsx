@@ -1,10 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { submitSupportRequest } from '@/features/admin/supportService'
 import { fetchLedger } from '@/features/rewards/rewardService'
-import { isDemoMode } from '@/features/auth/authService'
-import { listDemoSpotsByOwner } from '@/features/spots/mockSpots'
+import { listOwnSpots, ownSpotStatusLabel, type OwnSpotListItem } from '@/features/spots/spotService'
 import { VEHICLE_CLASS_LABELS } from '@/features/spots/constants'
-import type { DbVehicleClass } from '@/types'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { deleteAccountSchema } from '@/features/auth/schemas'
 import { VEHICLE_LABELS } from '@/features/auth/constants'
@@ -33,11 +31,14 @@ export function ProfilePage() {
   const [supportSubject, setSupportSubject] = useState('')
   const [supportBody, setSupportBody] = useState('')
   const [supportStatus, setSupportStatus] = useState<FormStatus>(idleStatus)
-  const [mySpots, setMySpots] = useState<{ id: string; status: string; vehicleClass: DbVehicleClass }[]>([])
+  const [mySpots, setMySpots] = useState<OwnSpotListItem[]>([])
+  const [spotsLoading, setSpotsLoading] = useState(true)
+  const [spotsError, setSpotsError] = useState('')
 
   useEffect(() => {
     if (!session?.user.id) return
-    void fetchLedger(session.user.id).then((rows) => {
+    const userId = session.user.id
+    void fetchLedger(userId).then((rows) => {
       let shares = 0
       let arrivals = 0
       for (const row of rows) {
@@ -47,18 +48,18 @@ export function ProfilePage() {
       setShareCount(shares)
       setArrivalCount(arrivals)
     })
-    if (isDemoMode() && session?.user.id) {
-      const userId = session.user.id
-      void Promise.resolve().then(() => {
-        setMySpots(
-          listDemoSpotsByOwner(userId).map((spot) => ({
-            id: spot.id,
-            status: spot.status,
-            vehicleClass: spot.vehicleClass,
-          })),
-        )
+    void listOwnSpots(userId)
+      .then((rows) => {
+        setMySpots(rows)
+        setSpotsError('')
       })
-    }
+      .catch((error: unknown) => {
+        setMySpots([])
+        setSpotsError(toUserMessage(error))
+      })
+      .finally(() => {
+        setSpotsLoading(false)
+      })
   }, [session?.user.id])
 
   if (profile && !isProfileComplete(profile)) {
@@ -70,7 +71,7 @@ export function ProfilePage() {
     const parsed = deleteAccountSchema.safeParse({ confirm })
     if (!parsed.success) {
       setDeleteError(parsed.error.issues[0]?.message ?? 'Onay gerekli.')
-      setDeleteStatus(errorStatus('Formu kontrol edin.'))
+      setDeleteStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setDeleteError('')
@@ -103,21 +104,18 @@ export function ProfilePage() {
     <Screen title={NAV.profil}>
       <section className={`${cardClass} flex flex-col gap-3 border-slate-100`}>
         <div className="flex items-start gap-3">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent-dark text-lg font-bold text-white shadow-md">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-cta text-lg font-bold text-white">
             {displayName.slice(0, 2).toUpperCase()}
           </span>
           <div>
             <h2 className="text-xl font-bold text-ink">{displayName}</h2>
             <p className="text-xs text-muted">Üye · {session?.user.email}</p>
-            <p className="mt-1 text-sm font-medium text-accent-dark">
-              {shareCount} paylaşım · {arrivalCount} doğrulanmış varış
-            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <span className={`${badgeClass} px-3 py-1`}>{shareCount} paylaşım</span>
-          <span className={`${badgeClass} px-3 py-1`}>{arrivalCount} varış</span>
-          <span className="rounded-full bg-gradient-to-r from-accent to-accent-dark px-3 py-1 text-xs font-semibold text-white">
+          <span className={`${badgeClass} px-3 py-1`}>{arrivalCount} doğrulanmış varış</span>
+          <span className="rounded-full bg-cta px-3 py-1 text-xs font-semibold text-white">
             {formatTokenBalance(balance)}
           </span>
         </div>
@@ -153,15 +151,22 @@ export function ProfilePage() {
         </details>
         <details className="px-4 py-3">
           <summary className="min-h-11 cursor-pointer font-medium text-ink">İlanlarım ve geçmiş</summary>
-          {mySpots.length === 0 ? (
-            <p className="mt-2 pb-2 text-sm text-muted">Henüz ilanınız yok. Paylaş sekmesinden yer açabilirsiniz.</p>
+          {spotsLoading ? (
+            <p className="mt-2 pb-2 text-sm text-muted" role="status">
+              İlanların yükleniyor…
+            </p>
+          ) : spotsError ? (
+            <p className="mt-2 pb-2 text-sm text-danger" role="alert">
+              {spotsError}
+            </p>
+          ) : mySpots.length === 0 ? (
+            <p className="mt-2 pb-2 text-sm text-muted">Henüz ilanın yok. Paylaş sekmesinden yer açabilirsin.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-2 pb-2">
               {mySpots.map((spot) => (
                 <li key={spot.id}>
-                  <Link className="text-sm font-medium text-accent-dark underline" to={`/ilan/${spot.id}`}>
-                    {VEHICLE_CLASS_LABELS[spot.vehicleClass]} ·{' '}
-                    {spot.status === 'open' ? 'açık' : spot.status === 'locked' ? 'kilitli' : 'kapalı'}
+                  <Link className="inline-flex min-h-11 items-center text-sm font-medium text-accent-dark underline" to={`/ilan/${spot.id}`}>
+                    {VEHICLE_CLASS_LABELS[spot.vehicleClass]} · {ownSpotStatusLabel(spot.status)}
                   </Link>
                 </li>
               ))}
@@ -171,9 +176,11 @@ export function ProfilePage() {
             Yeni paylaşım
           </Link>
         </details>
-        <a className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" href={`mailto:${SUPPORT.email}`}>
-          Yardım ve destek
-        </a>
+        {SUPPORT.email ? (
+          <a className="min-h-11 px-4 py-3 font-medium text-ink active:bg-mint/50" href={`mailto:${SUPPORT.email}`}>
+            Yardım ve destek
+          </a>
+        ) : null}
       </nav>
 
       <div className="h-px bg-slate-200" />
@@ -194,7 +201,7 @@ export function ProfilePage() {
               .then(() => {
                 setSupportSubject('')
                 setSupportBody('')
-                setSupportStatus(successStatus('Talebiniz kaydedildi.'))
+                setSupportStatus(successStatus('Talebin kaydedildi.'))
               })
               .catch((error) => setSupportStatus(errorStatus(toUserMessage(error))))
           }}
@@ -221,7 +228,7 @@ export function ProfilePage() {
         </p>
         <form className="flex flex-col gap-3" onSubmit={(event) => void onDelete(event)}>
           <label className="flex flex-col gap-1 text-sm">
-            Onay için SIL yazın
+            Onay için SIL yaz
             <input
               className={fieldClass}
               type="text"

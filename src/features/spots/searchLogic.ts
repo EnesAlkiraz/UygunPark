@@ -28,8 +28,8 @@ export type RankedSpot = RawSpotRow & {
 }
 
 export const SEARCH_LIMIT = 20
-export const MAX_RADIUS_M = 8_000
-export const DEFAULT_RADIUS_M = 4_000
+export const MAX_RADIUS_M = 10_000
+export const DEFAULT_RADIUS_M = 10_000
 export const POLL_MS = 30_000
 
 const EARTH_RADIUS_M = 6_371_000
@@ -69,8 +69,16 @@ export function pinColorForRemaining(minutes: number): string {
   return '#F97316'
 }
 
-function inBounds(lat: number, lng: number, bounds: MapBounds): boolean {
-  return lat >= bounds.south && lat <= bounds.north && lng >= bounds.west && lng <= bounds.east
+export function boundsAround(lat: number, lng: number, radiusM: number): MapBounds {
+  const latDelta = radiusM / 111_320
+  const cosLat = Math.cos((lat * Math.PI) / 180)
+  const lngDelta = radiusM / (111_320 * Math.max(0.2, Math.abs(cosLat)))
+  return {
+    south: lat - latDelta,
+    west: lng - lngDelta,
+    north: lat + latDelta,
+    east: lng + lngDelta,
+  }
 }
 
 export function rankSpots(
@@ -85,25 +93,14 @@ export function rankSpots(
     offset: number
   },
 ): { items: RankedSpot[]; total: number } {
-  const filtered = rows
-    .filter((row) => inBounds(row.lat, row.lng, input.bounds))
+  const ordered = rows
     .map((row) => {
       const distanceM = haversineMeters(input.centerLat, input.centerLng, row.lat, row.lng)
       const remainingMinutes = remainingFillMinutes(row.fillEtaMinutes, row.createdAt, input.serverNowMs)
       return { ...row, distanceM, remainingMinutes }
     })
     .filter((row) => row.distanceM <= input.radiusM && row.remainingMinutes > 0)
-
-  const primary: RankedSpot[] = []
-  const tail: RankedSpot[] = []
-  for (const row of filtered) {
-    if (row.remainingMinutes < 5) tail.push(row)
-    else primary.push(row)
-  }
-  const byDistance = (a: RankedSpot, b: RankedSpot) => a.distanceM - b.distanceM
-  primary.sort(byDistance)
-  tail.sort(byDistance)
-  const ordered = [...primary, ...tail]
+    .sort((a, b) => a.distanceM - b.distanceM)
   const total = ordered.length
   const items = ordered.slice(input.offset, input.offset + input.limit)
   return { items, total }
@@ -111,7 +108,13 @@ export function rankSpots(
 
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters)} m`
-  return `${(meters / 1000).toFixed(1)} km`
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`
+}
+
+export function formatLockRemaining(remainingMs: number): string {
+  if (remainingMs <= 0) return 'süresi doldu'
+  if (remainingMs < 60_000) return "1 dk'dan az kaldı"
+  return `${Math.ceil(remainingMs / 60_000)} dk kaldı`
 }
 
 export function formatAgeMinutes(createdAtIso: string, serverNowMs: number): string {

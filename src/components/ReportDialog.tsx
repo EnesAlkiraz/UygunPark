@@ -52,7 +52,7 @@ export function ReportDialog({
         <h2 id={titleId} className="text-lg font-semibold text-ink">
           {title}
         </h2>
-        <p className="text-sm text-muted">Bildiriminiz yerel kayda alınır ve incelenir.</p>
+        <p className="text-sm text-muted">Bildirimin incelenir. Neden ve not kayda geçer.</p>
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-medium text-ink">Neden</legend>
           {REPORT_REASONS.map((item) => (

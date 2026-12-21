@@ -120,7 +120,7 @@ export async function shareDemoSpot(input: ShareDraft, now = Date.now()): Promis
   hydrate()
   assertDemoUserActive(input.userId)
   const parsed = shareFieldsSchema.safeParse(input)
-  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Formu kontrol edin.')
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Formu kontrol et.')
 
   const replay = spots.find((spot) => spot.ownerId === input.userId && spot.idempotencyKey === input.idempotencyKey)
   if (replay) return { ...replay, ...signDemoUrl(replay.photoPath, now), tokensAwarded: 0 }
@@ -216,7 +216,7 @@ export function setDemoSpotStatus(
 const DEMO_PHOTO_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEA8QEA8QDw8QDw8PDw8PDw8QFREWFhURFxUYHSggGBolGxUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGxAQGy0lHyUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAQMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAEBQb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGwP//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z'
 
-const DEMO_SEED_IDS = ['demo-seed-car', 'demo-seed-suv', 'demo-seed-moto'] as const
+const DEMO_SEED_IDS = ['demo-seed-car', 'demo-seed-suv', 'demo-seed-moto', 'demo-seed-commercial'] as const
 
 function isDemoSeed(spot: SharedSpot): boolean {
   return (DEMO_SEED_IDS as readonly string[]).includes(spot.id)
@@ -227,6 +227,7 @@ function seedOffsets(): Array<{ id: (typeof DEMO_SEED_IDS)[number]; dLat: number
     { id: 'demo-seed-car', dLat: 0.00035, dLng: 0.00025 },
     { id: 'demo-seed-suv', dLat: -0.0003, dLng: 0.0004 },
     { id: 'demo-seed-moto', dLat: 0.0002, dLng: -0.00035 },
+    { id: 'demo-seed-commercial', dLat: -0.00025, dLng: -0.0002 },
   ]
 }
 
@@ -263,7 +264,6 @@ export function listDemoSpotsByOwner(userId: string): SharedSpot[] {
 export function ensureDemoSearchSeed(now = Date.now()): void {
   hydrate()
   refreshExpiredDemoSeeds(now)
-  if (spots.some((spot) => spot.status === 'open')) return
   const base = DEFAULT_PIN
   const samples: Array<{
     id: string
@@ -305,9 +305,22 @@ export function ensureDemoSearchSeed(now = Date.now()): void {
       fillEtaMinutes: 5,
       ageMin: 4.5,
     },
+    {
+      id: 'demo-seed-commercial',
+      ownerId: 'demo-owner-commercial',
+      lat: base.lat,
+      lng: base.lng,
+      vehicleClass: 'commercial',
+      lengthBand: 'gt_4_5',
+      fillEtaMinutes: 15,
+      ageMin: 1,
+    },
   ]
   const offsets = seedOffsets()
-  const next: SharedSpot[] = samples.map((sample) => {
+  const existingIds = new Set(spots.map((spot) => spot.id))
+  const missing = samples.filter((sample) => !existingIds.has(sample.id))
+  if (missing.length === 0) return
+  const next: SharedSpot[] = missing.map((sample) => {
     const offset = offsets.find((item) => item.id === sample.id)
     const createdAt = new Date(now - sample.ageMin * 60_000).toISOString()
     const path = `${sample.ownerId}/${sample.id}.jpg`

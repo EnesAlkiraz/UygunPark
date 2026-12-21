@@ -29,7 +29,7 @@ export function AppShell() {
       </a>
       {showHeader ? <AppHeader /> : null}
       <IosInstallHint />
-      <PwaUpdateBanner />
+      <PwaUpdateBanner aboveNav={showBottomNav} />
       <NoticeBanner />
       {session ? <FirstUseIntro /> : null}
       <main

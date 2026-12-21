@@ -18,7 +18,7 @@ export function ForgotPasswordPage() {
     const parsed = forgotPasswordSchema.safeParse({ email })
     if (!parsed.success) {
       setFieldErrors({ email: parsed.error.issues[0]?.message ?? 'E-posta gerekli.' })
-      setStatus(errorStatus('Formu kontrol edin.'))
+      setStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setFieldErrors({})
@@ -58,12 +58,12 @@ export function ForgotPasswordPage() {
       </form>
       {demo ? (
         <p className="text-sm text-muted">
-          <Link className="text-accent underline" to={`/parola-yenile?email=${encodeURIComponent(email)}`}>
+          <Link className="font-medium text-accent-dark underline" to={`/parola-yenile?email=${encodeURIComponent(email)}`}>
             Yeni parola belirle
           </Link>
         </p>
       ) : null}
-      <Link className="text-sm text-accent underline" to="/giris">
+      <Link className="text-sm font-medium text-accent-dark underline" to="/giris">
         Girişe dön
       </Link>
     </Screen>

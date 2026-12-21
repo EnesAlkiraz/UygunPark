@@ -81,7 +81,7 @@ describe('demo rezervasyon', () => {
     ).rejects.toThrow('Kendi')
     await expect(
       confirmDemoPark(USER, spot.id, crypto.randomUUID(), { ...photo, lat: spot.lat + 0.02 }, now),
-    ).rejects.toThrow('yaklaşın')
+    ).rejects.toThrow('yaklaş')
 
     const first = await confirmDemoPark(USER, spot.id, crypto.randomUUID(), photo, now)
     expect(first.tokensAwarded).toBe(1)

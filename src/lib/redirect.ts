@@ -1,6 +1,6 @@
 const blockedPrefixes = ['/giris', '/kayit', '/parola-unuttum', '/auth/geri']
 
-export function safeRedirectPath(value: unknown, fallback = '/profil'): string {
+export function safeRedirectPath(value: unknown, fallback = '/harita'): string {
   if (typeof value !== 'string') return fallback
   if (!value.startsWith('/') || value.startsWith('//') || value.includes('://')) {
     return fallback

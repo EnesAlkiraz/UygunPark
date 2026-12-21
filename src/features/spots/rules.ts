@@ -22,14 +22,14 @@ export function publishBlock(now: number, createdAt: number[]): string | null {
     return 'Günlük ilan sınırına ulaşıldı.'
   }
   const latest = createdAt.reduce((max, stamp) => Math.max(max, stamp), 0)
-  if (latest > 0 && now - latest < COOLDOWN_MS) return 'Kısa süre bekleyin.'
+  if (latest > 0 && now - latest < COOLDOWN_MS) return 'Kısa süre bekle.'
   return null
 }
 
 export const shareFieldsSchema = z.object({
-  vehicleClass: z.enum(DB_VEHICLE_CLASSES, { error: 'Araç sınıfı seçin.' }),
-  lengthBand: z.enum(LENGTH_BANDS, { error: 'Uzunluk bandı seçin.' }),
-  fillEtaMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)], { error: 'Süre seçin.' }),
+  vehicleClass: z.enum(DB_VEHICLE_CLASSES, { error: 'Araç sınıfı seç.' }),
+  lengthBand: z.enum(LENGTH_BANDS, { error: 'Uzunluk bandı seç.' }),
+  fillEtaMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)], { error: 'Süre seç.' }),
   lat: z.number().min(-90, 'Enlem geçersiz.').max(90, 'Enlem geçersiz.'),
   lng: z.number().min(-180, 'Boylam geçersiz.').max(180, 'Boylam geçersiz.'),
   accuracyM: z.number().min(0).max(50),
@@ -55,6 +55,7 @@ export function shareMessage(error: unknown): string {
     raw.startsWith('Çözünür') ||
     raw.startsWith('Görsel') ||
     raw.startsWith('HEIC') ||
+    raw.startsWith('iPhone') ||
     raw.startsWith('Çevrimdışı') ||
     raw.startsWith('İlan') ||
     raw.startsWith('Araç') ||
@@ -62,5 +63,12 @@ export function shareMessage(error: unknown): string {
     raw.startsWith('Süre') ||
     raw.startsWith('kayıt')
   if (known) return raw
+  if (/işlem reddedildi/i.test(raw)) {
+    return 'İlan kaydedilemedi. Konum, fotoğraf, günlük sınır veya hesap durumunu kontrol et.'
+  }
+  if (/istek sınırı/i.test(raw)) return 'Çok fazla deneme. Biraz bekle.'
+  if (/oturum gerekli/i.test(raw)) return 'Oturum gerekli. Yeniden giriş yap.'
+  if (/Supabase yapılandırılmadı/i.test(raw)) return 'Sunucu yapılandırması eksik. Daha sonra dene.'
+  if (raw.trim()) return 'İlan paylaşılamadı. Bağlantıyı kontrol edip tekrar dene.'
   return toUserMessage(error)
 }

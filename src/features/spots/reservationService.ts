@@ -15,7 +15,7 @@ import {
   type DemoReservation,
 } from '@/features/spots/mockReservations'
 import { requestShareFix } from '@/features/spots/location'
-import { PARK_EARN } from '@/features/rewards/tokenRules'
+import { parseSpotGeography } from '@/features/spots/searchService'
 import { notifyTokenBalanceChanged } from '@/lib/tokenBalanceSync'
 import { getSupabaseClient } from '@/lib/supabase'
 import { z } from 'zod'
@@ -47,6 +47,60 @@ const reservationRowSchema = z.object({
   expires_at: z.string(),
   status: z.enum(['active', 'arrived', 'cancelled', 'expired']),
 })
+
+const activeReservationSchema = reservationRowSchema.extend({
+  lat: z.number(),
+  lng: z.number(),
+})
+
+const arrivalSchema = z.object({
+  ok: z.literal(true),
+  tokens_awarded: z.number().int().nonnegative().optional(),
+})
+
+export const DAILY_CAP_NOTICE =
+  'Varış kaydedildi. Günlük jeton tavanı dolduğu için jeton verilmedi.'
+
+function rpcText(error: { message?: string; code?: string; details?: string; hint?: string }): string {
+  return [error.code, error.message, error.details, error.hint].filter(Boolean).join(' ')
+}
+
+export function departureLockMessage(error: unknown): string {
+  const raw =
+    error && typeof error === 'object' && 'message' in error
+      ? rpcText(error as { message?: string; code?: string; details?: string; hint?: string })
+      : error instanceof Error
+        ? error.message
+        : ''
+  if (/spot_locked|başka bir (kullanıcıya|sürücü)|kilitli/i.test(raw)) {
+    return 'Bu yer az önce başka bir sürücü tarafından kilitlendi'
+  }
+  if (/spot_expired|süresi doldu|kapanmış/i.test(raw)) {
+    return 'İlanın süresi doldu'
+  }
+  if (/spot_own|kendi ilan/i.test(raw)) {
+    return 'Kendi ilanını kilitleyemezsin'
+  }
+  if (/spot_busy|aktif bir yolculuk/i.test(raw)) {
+    return 'Zaten aktif bir yolculuğun var.'
+  }
+  if (error instanceof Error && error.message && !/pgrst|sql|jwt|42501/i.test(error.message)) {
+    return error.message
+  }
+  return 'Kilit alınamadı.'
+}
+
+function validTripCoord(lat: number, lng: number): boolean {
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
+}
+
+async function fetchSpotCoord(spotId: string): Promise<{ lat: number; lng: number } | null> {
+  const supabase = getSupabaseClient()
+  if (!supabase) return null
+  const spot = await supabase.from('parking_spots').select('geog').eq('id', spotId).maybeSingle()
+  if (spot.error || !spot.data) return null
+  return parseSpotGeography(spot.data.geog)
+}
 
 type TripCache = ActiveReservation
 
@@ -89,6 +143,25 @@ export async function fetchActiveReservation(userId: string): Promise<ActiveRese
   }
   const supabase = getSupabaseClient()
   if (!supabase) return readTripCache()
+
+  const rpc = await supabase.rpc('get_active_reservation')
+  const rpcParsed = activeReservationSchema.safeParse(rpc.data)
+  if (!rpc.error && rpcParsed.success && Date.parse(rpcParsed.data.expires_at) > Date.now()) {
+    if (!validTripCoord(rpcParsed.data.lat, rpcParsed.data.lng)) {
+      writeTripCache(null)
+      return null
+    }
+    const active: ActiveReservation = {
+      id: rpcParsed.data.id,
+      spotId: rpcParsed.data.spot_id,
+      expiresAt: rpcParsed.data.expires_at,
+      lat: rpcParsed.data.lat,
+      lng: rpcParsed.data.lng,
+    }
+    writeTripCache(active)
+    return active
+  }
+
   const { data, error } = await supabase
     .from('reservations')
     .select('id, spot_id, expires_at, status')
@@ -104,17 +177,23 @@ export async function fetchActiveReservation(userId: string): Promise<ActiveRese
     writeTripCache(null)
     return null
   }
+  const remoteCoord = await fetchSpotCoord(parsed.data.spot_id)
   const cached = readTripCache()
-  if (cached?.id === parsed.data.id) {
-    return { ...cached, expiresAt: parsed.data.expires_at }
+  const lat = remoteCoord?.lat ?? (cached?.id === parsed.data.id ? cached.lat : Number.NaN)
+  const lng = remoteCoord?.lng ?? (cached?.id === parsed.data.id ? cached.lng : Number.NaN)
+  if (!validTripCoord(lat, lng)) {
+    writeTripCache(null)
+    return null
   }
-  return {
+  const active: ActiveReservation = {
     id: parsed.data.id,
     spotId: parsed.data.spot_id,
     expiresAt: parsed.data.expires_at,
-    lat: cached?.lat ?? 0,
-    lng: cached?.lng ?? 0,
+    lat,
+    lng,
   }
+  writeTripCache(active)
+  return active
 }
 
 export async function startDeparture(
@@ -123,10 +202,14 @@ export async function startDeparture(
 ): Promise<ActiveReservation> {
   const idempotencyKey = crypto.randomUUID()
   if (isDemoMode()) {
-    const row = await startDemoDeparture(userId, spot.id, idempotencyKey)
-    const active = toActive(row)
-    writeTripCache(active)
-    return active
+    try {
+      const row = await startDemoDeparture(userId, spot.id, idempotencyKey)
+      const active = toActive(row)
+      writeTripCache(active)
+      return active
+    } catch (error) {
+      throw new Error(departureLockMessage(error), { cause: error })
+    }
   }
   const supabase = getSupabaseClient()
   if (!supabase) throw new Error('Supabase yapılandırılmadı.')
@@ -134,7 +217,7 @@ export async function startDeparture(
     p_idempotency_key: idempotencyKey,
     p_spot_id: spot.id,
   })
-  if (error) throw new Error('Kilit alınamadı.')
+  if (error) throw new Error(departureLockMessage(error))
   const body = startSchema.safeParse(data)
   if (!body.success) throw new Error('Kilit alınamadı.')
   const active: ActiveReservation = {
@@ -186,7 +269,7 @@ export async function confirmArrival(
   userId: string,
   reservation: ActiveReservation,
   options?: { bypass?: boolean },
-): Promise<void> {
+): Promise<{ tokensAwarded: number }> {
   const bypass = Boolean(options?.bypass && demoArrivalBypassAllowed())
   let lat = reservation.lat
   let lng = reservation.lng
@@ -205,7 +288,7 @@ export async function confirmArrival(
 
   const idempotencyKey = crypto.randomUUID()
   if (isDemoMode()) {
-    await confirmDemoArrival(userId, reservation.id, idempotencyKey, {
+    const tokensAwarded = await confirmDemoArrival(userId, reservation.id, idempotencyKey, {
       lat,
       lng,
       accuracyM,
@@ -213,11 +296,11 @@ export async function confirmArrival(
     })
     writeTripCache(null)
     notifyTokenBalanceChanged()
-    return
+    return { tokensAwarded }
   }
   const supabase = getSupabaseClient()
   if (!supabase) throw new Error('Supabase yapılandırılmadı.')
-  const { error } = await supabase.rpc('confirm_arrival', {
+  const { data, error } = await supabase.rpc('confirm_arrival', {
     p_idempotency_key: idempotencyKey,
     p_reservation_id: reservation.id,
     p_lat: lat,
@@ -225,8 +308,10 @@ export async function confirmArrival(
     p_accuracy_m: accuracyM,
   })
   if (error) throw new Error('Varış kaydedilemedi.')
+  const body = arrivalSchema.safeParse(data)
   writeTripCache(null)
   notifyTokenBalanceChanged()
+  return { tokensAwarded: body.success ? (body.data.tokens_awarded ?? 1) : 1 }
 }
 
 export type ParkSpotTarget = {
@@ -241,7 +326,7 @@ export async function confirmPark(
   spot: ParkSpotTarget,
   input: { lat: number; lng: number; accuracyM: number; photo: Blob },
 ): Promise<{ tokensAwarded: number }> {
-  if (spot.ownerId === userId) throw new Error('Kendi ilanınıza park edemezsiniz.')
+  if (spot.ownerId === userId) throw new Error('Kendi ilanına park edemezsin.')
   if (input.photo.size <= 0) throw new Error('Fotoğraf gerekli.')
 
   const accuracyIssue = arrivalAccuracyIssue(input.accuracyM, arrivalAccuracyLimitM(isDemoMode()))
@@ -286,7 +371,7 @@ export async function confirmPark(
   const body = parkSchema.safeParse(data)
   writeTripCache(null)
   notifyTokenBalanceChanged()
-  return { tokensAwarded: body.success ? body.data.tokens_awarded : PARK_EARN }
+  return { tokensAwarded: body.success ? body.data.tokens_awarded : 0 }
 }
 
 export function lockRemainingMs(expiresAt: string, now = Date.now()): number {

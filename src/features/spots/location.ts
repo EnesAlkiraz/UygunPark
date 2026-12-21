@@ -14,7 +14,8 @@ export type LocationFix = ShareFix & {
 
 export type LocationFailureCode = 'denied' | 'unavailable' | 'timeout' | 'unsupported'
 
-const LAST_FIX_KEY = 'uygunpark.lastFix'
+const LAST_FIX_KEY = 'lastKnownLocation'
+const LEGACY_LAST_FIX_KEY = 'uygunpark.lastFix'
 
 export class LocationError extends Error {
   readonly code: LocationFailureCode
@@ -59,18 +60,18 @@ export function formatCoord(lat: number, lng: number): string {
 export function locationUserMessage(error: unknown): string {
   if (error instanceof LocationError) {
     if (error.code === 'denied') {
-      return 'Konum izni verilmedi. Tarayıcı ayarlarından UygunPark için konuma izin verin veya haritada pini elle ayarlayın.'
+      return 'Konum izni verilmedi. Tarayıcı ayarlarından UygunPark için konuma izin ver veya haritada pini elle ayarla.'
     }
     if (error.code === 'timeout') {
-      return 'Konum zaman aşımına uğradı. Açık alanda tekrar deneyin veya pini elle ayarlayın.'
+      return 'Konum zaman aşımına uğradı. Açık alanda tekrar dene veya pini elle ayarla.'
     }
     if (error.code === 'unsupported') {
-      return 'Bu tarayıcı konum paylaşımını desteklemiyor. Haritada pini elle ayarlayın.'
+      return 'Bu tarayıcı konum paylaşımını desteklemiyor. Haritada pini elle ayarla.'
     }
-    return 'Konum alınamadı. GPS’i açıp tekrar deneyin veya pini elle ayarlayın.'
+    return 'Konum alınamadı. GPS’i açıp tekrar dene veya pini elle ayarla.'
   }
   if (error instanceof Error && error.message.startsWith('Konum')) return error.message
-  return 'Konum alınamadı. Tekrar deneyin veya pini elle ayarlayın.'
+  return 'Konum alınamadı. Tekrar dene veya pini elle ayarla.'
 }
 
 function storage(): Storage | null {
@@ -82,7 +83,7 @@ export function readLastKnownFix(): ShareFix | null {
   const store = storage()
   if (!store) return null
   try {
-    const raw = store.getItem(LAST_FIX_KEY)
+    const raw = store.getItem(LAST_FIX_KEY) ?? store.getItem(LEGACY_LAST_FIX_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<ShareFix>
     if (
@@ -107,14 +108,13 @@ export function readLastKnownFix(): ShareFix | null {
 export function saveLastKnownFix(fix: ShareFix): void {
   const store = storage()
   if (!store) return
-  store.setItem(
-    LAST_FIX_KEY,
-    JSON.stringify({
-      lat: fix.lat,
-      lng: fix.lng,
-      accuracyM: fix.accuracyM,
-    }),
-  )
+  const payload = JSON.stringify({
+    lat: fix.lat,
+    lng: fix.lng,
+    accuracyM: fix.accuracyM,
+  })
+  store.setItem(LAST_FIX_KEY, payload)
+  store.setItem(LEGACY_LAST_FIX_KEY, payload)
 }
 
 function geoErrorCode(error: GeolocationPositionError | undefined): LocationFailureCode {

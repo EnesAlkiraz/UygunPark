@@ -38,6 +38,7 @@ describe('konum yardımcıları', () => {
   it('son bilinen konumu saklar ve okur', () => {
     saveLastKnownFix({ lat: 39.92, lng: 32.85, accuracyM: 18 })
     expect(readLastKnownFix()).toEqual({ lat: 39.92, lng: 32.85, accuracyM: 18 })
+    expect(memory.get('lastKnownLocation')).toContain('39.92')
     expect(formatCoord(39.92, 32.85)).toBe('39.92000, 32.85000')
   })
 })

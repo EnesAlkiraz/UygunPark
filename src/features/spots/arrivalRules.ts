@@ -25,7 +25,7 @@ export function haversineDistanceM(
 
 export function arrivalAccuracyIssue(accuracyM: number, maxM = PIN_ACCURACY_M): string | null {
   if (!Number.isFinite(accuracyM) || accuracyM < 0 || accuracyM > maxM) {
-    return `Konum doğruluğu ${maxM} m içinde olmalıdır.`
+    return `Konum doğruluğu ${maxM} m içinde olmalı.`
   }
   return null
 }
@@ -40,7 +40,7 @@ export function arrivalDistanceIssue(
   if (bypass) return null
   const distanceM = haversineDistanceM(userLat, userLng, spotLat, spotLng)
   if (distanceM > ARRIVAL_MAX_DISTANCE_M) {
-    return `İlana ${Math.round(distanceM)} m uzaktasınız, yaklaşın.`
+    return `İlana ${Math.round(distanceM)} m uzaktasın, yaklaş.`
   }
   return null
 }

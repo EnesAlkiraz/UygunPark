@@ -34,7 +34,7 @@ describe('auth/profile schemas', () => {
     expect(
       profileSchema.safeParse({
         displayName: 'Enes',
-        vehicleClass: 'sedan',
+        vehicleClass: 'car',
         doorClearance: 'normal',
         declaredAdult: true,
       }).success,
@@ -42,7 +42,7 @@ describe('auth/profile schemas', () => {
     expect(
       profileSchema.safeParse({
         displayName: 'E',
-        vehicleClass: 'sedan',
+        vehicleClass: 'car',
         doorClearance: 'normal',
         declaredAdult: true,
       }).success,

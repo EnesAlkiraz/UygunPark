@@ -8,7 +8,6 @@ import {
   buttonClass,
   cardClass,
   dangerButtonClass,
-  fieldClass,
   Screen,
   secondaryButtonClass,
 } from '@/components/Screen'
@@ -21,17 +20,18 @@ import {
   FILL_ETAS,
   LENGTH_BAND_LABELS,
   LENGTH_BANDS,
+  PHOTO_ACCEPT,
+  PHOTO_HEIC_HINT,
   VEHICLE_CLASS_LABELS,
   type FillEta,
 } from '@/features/spots/constants'
 import {
-  formatCoord,
   locationUserMessage,
   requestUiFix,
   resolveAccuracy,
   reverseGeocode,
 } from '@/features/spots/location'
-import { prepareDemoSearchAround } from '@/features/spots/searchService'
+import { notifySpotsChanged, prepareDemoSearchAround } from '@/features/spots/searchService'
 import { recodePhoto, type EncodedPhoto } from '@/features/spots/photo'
 import { PinMap } from '@/features/spots/PinMap'
 import { photoStepUnlocked, shareMessage } from '@/features/spots/rules'
@@ -82,7 +82,7 @@ export function SharePage() {
 
   async function refreshAddress(nextLat: number, nextLng: number): Promise<void> {
     const label = await reverseGeocode(nextLat, nextLng)
-    setAddress(label ?? `Koordinat: ${formatCoord(nextLat, nextLng)}`)
+    setAddress(label ?? 'Adres alınamadı. Pini haritadan ayarla.')
   }
 
   function movePin(nextLat: number, nextLng: number): void {
@@ -107,19 +107,19 @@ export function SharePage() {
         setSource(fix.accuracyM <= 50 ? 'gps' : 'pin')
         setAccuracy(fix.accuracyM <= 50 ? fix.accuracyM : 50)
         setLocNote(
-          `Canlı konum alınamadı; son bilinen konum kullanıldı (${formatCoord(fix.lat, fix.lng)}). Pini gerekirse düzeltin.`,
+          'Canlı konum alınamadı; son bilinen konum kullanıldı. Pini gerekirse düzelt.',
         )
       } else if (fix.accuracyM > 50) {
         setSource('pin')
         setAccuracy(50)
-        setLocNote('Konum doğruluğu 50 m’den kötü. Pini düzeltin.')
+        setLocNote('Konum doğruluğu 50 m’den kötü. Pini düzelt.')
       } else {
         setSource('gps')
         setAccuracy(fix.accuracyM)
         setLocNote(
           openMap
-            ? 'Haritada konumunuz gösterildi. Pini sürükleyerek ince ayar yapın.'
-            : 'Pin konumunuza taşındı. Gerekirse pini sürükleyin.',
+            ? 'Haritada konumun gösterildi. Pini sürükleyerek ince ayar yap.'
+            : 'Pin konumuna taşındı. Gerekirse pini sürükle.',
         )
       }
       setPinReady(true)
@@ -208,6 +208,7 @@ export function SharePage() {
         blob: photo.blob,
       })
       setSpot(created)
+      notifySpotsChanged(created.vehicleClass)
       setStatus(
         successStatus(created.tokensAwarded === 0 ? 'İlan açık. Paylaşımda jeton verilmedi.' : 'İlan açıldı.'),
       )
@@ -223,6 +224,7 @@ export function SharePage() {
     try {
       await cancelSpot(session.user.id, spot.id, spot.photoPath)
       setSpot({ ...spot, status: 'closed' })
+      notifySpotsChanged()
       setStatus(successStatus('İlan iptal edildi.'))
     } catch (error) {
       setStatus(errorStatus(shareMessage(error)))
@@ -240,7 +242,7 @@ export function SharePage() {
         saveLocalPhotoReport({ userId: session.user.id, reason, note })
       }
       setReportOpen(false)
-      setStatus(successStatus('Bildiriminiz alındı. Teşekkürler.'))
+      setStatus(successStatus('Bildirimin alındı. Teşekkürler.'))
     } catch (error) {
       setStatus(errorStatus(shareMessage(error)))
       throw error
@@ -290,7 +292,7 @@ export function SharePage() {
               (step === 1 && stepDone.vehicle) ||
               (step === 2 && stepDone.length) ||
               (step === 3 && stepDone.fill)
-                ? 'bg-gradient-to-br from-accent to-accent-dark text-white shadow-md'
+                ? 'bg-cta text-white'
                 : 'border border-slate-200 bg-surface text-muted'
             }`}
           >
@@ -301,15 +303,18 @@ export function SharePage() {
       </div>
       <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
-              1
-            </span>
-            Araç sınıfı
-          </legend>
+          <legend className="text-sm font-semibold text-ink">Araç sınıfı</legend>
           {DB_VEHICLE_CLASSES.map((value) => (
-            <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
+            <label
+              key={value}
+              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+                vehicleClass === value
+                  ? 'border-accent-dark bg-mint font-medium text-ink'
+                  : 'border-slate-200 bg-surface text-ink'
+              }`}
+            >
               <input
+                className="sr-only"
                 type="radio"
                 name="vehicleClass"
                 value={value}
@@ -321,15 +326,18 @@ export function SharePage() {
           ))}
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
-              2
-            </span>
-            Uzunluk bandı
-          </legend>
+          <legend className="text-sm font-semibold text-ink">Uzunluk bandı</legend>
           {LENGTH_BANDS.map((value) => (
-            <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
+            <label
+              key={value}
+              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+                lengthBand === value
+                  ? 'border-accent-dark bg-mint font-medium text-ink'
+                  : 'border-slate-200 bg-surface text-ink'
+              }`}
+            >
               <input
+                className="sr-only"
                 type="radio"
                 name="lengthBand"
                 value={value}
@@ -341,15 +349,18 @@ export function SharePage() {
           ))}
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
-          <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className="flex size-6 items-center justify-center rounded-full bg-mint text-xs font-bold text-accent-dark">
-              3
-            </span>
-            Tahmini dolma süresi
-          </legend>
+          <legend className="text-sm font-semibold text-ink">Tahmini dolma süresi</legend>
           {FILL_ETAS.map((value) => (
-            <label key={value} className="flex min-h-11 items-center gap-3 text-sm">
+            <label
+              key={value}
+              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+                fillEta === value
+                  ? 'border-accent-dark bg-mint font-medium text-ink'
+                  : 'border-slate-200 bg-surface text-ink'
+              }`}
+            >
               <input
+                className="sr-only"
                 type="radio"
                 name="fillEta"
                 value={value}
@@ -366,17 +377,18 @@ export function SharePage() {
         >
           <legend className="text-sm font-semibold text-ink">Fotoğraf {!unlocked ? '(önce 1–3)' : ''}</legend>
           <PermissionCallout title="Kamera / galeri" body={PERMISSIONS.cameraWhy} />
-          <p id="photo-rule" className="rounded-xl bg-mint px-3 py-2 text-sm text-accent-dark">
-            Kişi ve plaka görünmesin; yüz ve plakayı kapatın veya kadraj dışı bırakın.
+          <p id="photo-rule" className="text-sm text-accent-dark">
+            Kişi ve plaka görünmesin.
           </p>
-          {unlocked ? null : <FieldError message="Önce araç sınıfı, uzunluk ve süreyi seçin." />}
+          <p className="text-sm text-muted">{PHOTO_HEIC_HINT}</p>
+          {unlocked ? null : <FieldError message="Önce araç sınıfı, uzunluk ve süreyi seç." />}
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center gap-2 text-center`}>
               <span aria-hidden>📷</span> Fotoğraf çek
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/heic"
+                accept={PHOTO_ACCEPT}
                 capture="environment"
                 aria-describedby="photo-rule"
                 disabled={!unlocked || busy}
@@ -388,7 +400,7 @@ export function SharePage() {
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/heic"
+                accept={PHOTO_ACCEPT}
                 aria-describedby="photo-rule"
                 disabled={!unlocked || busy}
                 onChange={(event) => void onFile(event.target.files?.[0])}
@@ -417,9 +429,9 @@ export function SharePage() {
           <div className={`${cardClass} flex flex-col gap-2 border-accent/20`}>
             <p className="text-sm font-semibold text-ink">Aktüel konum</p>
             <p className="text-sm text-muted">
-              Konum doğrulandı (±{Math.round(resolveAccuracy(source, accuracy))} m). Pini sürükleyerek ince ayar yapın.
+              Konum doğrulandı (±{Math.round(resolveAccuracy(source, accuracy))} m). Pini sürükleyerek ince ayar yap.
             </p>
-            <p className="text-sm text-ink">{address || `Koordinat: ${formatCoord(lat, lng)}`}</p>
+            <p className="text-sm text-ink">{address || 'Adres alınamadı. Pini haritadan ayarla.'}</p>
             <PinMap
               lat={lat}
               lng={lng}
@@ -428,45 +440,17 @@ export function SharePage() {
               onLocate={() => void snapPinToMyLocation()}
               locating={locatingPin}
             />
-            <button
-              className={secondaryButtonClass}
-              type="button"
-              disabled={busy || locatingPin}
-              onClick={() => void snapPinToMyLocation()}
-            >
-              {locatingPin ? 'Konum alınıyor…' : 'Pini konuma taşı'}
-            </button>
             {locNote ? (
               <p role="status" className="text-sm text-muted">
                 {locNote}
               </p>
             ) : null}
-            <label className="flex flex-col gap-1 text-sm">
-              Enlem
-              <input
-                className={fieldClass}
-                type="number"
-                step="0.0001"
-                value={lat}
-                onChange={(event) => movePin(Number(event.target.value), lng)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Boylam
-              <input
-                className={fieldClass}
-                type="number"
-                step="0.0001"
-                value={lng}
-                onChange={(event) => movePin(lat, Number(event.target.value))}
-              />
-            </label>
           </div>
         ) : (
           <div className={`${cardClass} flex flex-col gap-2 border-accent/20`}>
             <p className="text-sm font-semibold text-ink">Aktüel konum</p>
             <p className="text-sm text-muted">
-              Konum yalnızca bu paylaşım için istenir. Haritada görmek için düğmeye basın; izin vermezseniz pini elle ayarlayın.
+              Konum yalnızca bu paylaşım için istenir. Haritada görmek için düğmeye bas; izin vermezsen pini haritadan ayarla.
             </p>
             <button
               className={secondaryButtonClass}
@@ -484,9 +468,9 @@ export function SharePage() {
           </div>
         )}
         <FormNotice status={status} />
-        {unlocked && photo ? (
-          <p className={`${badgeClass} w-fit px-3 py-1.5 text-sm`}>+10 Jeton kazanacaksın</p>
-        ) : null}
+        <p className={`${badgeClass} w-fit px-3 py-1.5 text-sm`}>
+          İlan paylaşıldığında jeton yazılmaz. Biri doğrulanmış park edince +2 jeton kazanırsın.
+        </p>
         <button className={`${buttonClass} text-base`} type="submit" disabled={busy || !unlocked || !photo}>
           {submitLabel}
         </button>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AYDINLATMA_METNI, KULLANIM_METNI } from '@/features/auth/constants'
 import { setPendingEmail } from '@/features/auth/pendingEmail'
-import { registerSchema } from '@/features/auth/schemas'
+import { PASSWORD_MIN_LENGTH, registerSchema } from '@/features/auth/schemas'
 import { FieldError, FormNotice } from '@/components/FormNotice'
 import { buttonClass, fieldClass, Screen } from '@/components/Screen'
 import { useAuth } from '@/hooks/useAuth'
@@ -15,6 +15,7 @@ export function RegisterPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [consentAydinlatma, setConsentAydinlatma] = useState(false)
   const [consentKullanim, setConsentKullanim] = useState(false)
   const [declaredAdult, setDeclaredAdult] = useState(false)
@@ -42,7 +43,7 @@ export function RegisterPage() {
         next[key] = issue.message
       }
       setFieldErrors(next)
-      setStatus(errorStatus('Formu kontrol edin.'))
+      setStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setFieldErrors({})
@@ -81,20 +82,33 @@ export function RegisterPage() {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Parola
-          <input
-            className={fieldClass}
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <span className="relative">
+            <input
+              className={`${fieldClass} pr-28`}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-describedby="password-hint"
+            />
+            <button
+              className="absolute inset-y-0 right-1 my-auto min-h-11 rounded-xl px-3 text-sm font-medium text-accent-dark"
+              type="button"
+              onClick={() => setShowPassword((current) => !current)}
+            >
+              {showPassword ? 'Gizle' : 'Parolayı göster'}
+            </button>
+          </span>
+          <span id="password-hint" className="text-xs text-muted">
+            En az {PASSWORD_MIN_LENGTH} karakter.
+          </span>
           <FieldError message={fieldErrors.password} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Parola tekrar
           <input
             className={fieldClass}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             value={passwordConfirm}
             onChange={(event) => setPasswordConfirm(event.target.value)}
@@ -143,7 +157,7 @@ export function RegisterPage() {
         </button>
       </form>
       <p className="text-sm text-muted">
-        Hesabın var mı? <Link className="text-accent underline" to="/giris">Giriş yap</Link>
+        Hesabın var mı? <Link className="font-medium text-accent-dark underline" to="/giris">Giriş yap</Link>
       </p>
     </Screen>
   )

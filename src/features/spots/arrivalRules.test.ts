@@ -13,7 +13,7 @@ describe('varış kuralları', () => {
     expect(haversineDistanceM(spotLat, spotLng, nearLat, spotLng)).toBeLessThan(100)
     expect(arrivalDistanceIssue(nearLat, spotLng, spotLat, spotLng, false)).toBeNull()
     const farLat = spotLat + 0.01
-    expect(arrivalDistanceIssue(farLat, spotLng, spotLat, spotLng, false)).toMatch(/uzaktasınız, yaklaşın/)
+    expect(arrivalDistanceIssue(farLat, spotLng, spotLat, spotLng, false)).toMatch(/uzaktasın, yaklaş/)
   })
 
   it('GPS doğruluğu 50 m sınırını uygular', () => {

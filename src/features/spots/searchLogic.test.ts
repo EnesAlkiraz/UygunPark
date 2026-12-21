@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatDistance,
+  formatLockRemaining,
   haversineMeters,
   pinColorForRemaining,
   rankSpots,
@@ -34,7 +36,7 @@ describe('arama sıralaması', () => {
     offset: 0,
   }
 
-  it('5 dk altı kalanları mesafeye göre en alta indirir', () => {
+  it('ilanları en yakından en uzağa sıralar', () => {
     const rows: RawSpotRow[] = [
       {
         ...baseRow('near-expire', 41.001, 29.001, 10),
@@ -46,8 +48,22 @@ describe('arama sıralaması', () => {
       },
     ]
     const { items } = rankSpots(rows, query)
-    expect(items[0]?.id).toBe('far-fresh')
-    expect(items[1]?.id).toBe('near-expire')
+    expect(items[0]?.id).toBe('near-expire')
+    expect(items[1]?.id).toBe('far-fresh')
+  })
+
+  it('10 km dışındaki ilanları eler', () => {
+    const rows: RawSpotRow[] = [
+      baseRow('near', 41.01, 29.01, 15),
+      baseRow('far', 41.2, 29.2, 15),
+    ]
+    const { items } = rankSpots(rows, { ...query, radiusM: 10_000 })
+    expect(items.map((item) => item.id)).toEqual(['near'])
+  })
+
+  it('mesafeyi okunaklı yazar', () => {
+    expect(formatDistance(120)).toBe('120 m')
+    expect(formatDistance(2400)).toBe('2,4 km')
   })
 
   it('kalan süre ve pin rengi eşiklerini uygular', () => {
@@ -60,5 +76,12 @@ describe('arama sıralaması', () => {
 
   it('mesafe hesabı sıfır değildir', () => {
     expect(haversineMeters(41, 29, 41.001, 29.001)).toBeGreaterThan(100)
+  })
+
+  it('kilit süresini dakika olarak yazar', () => {
+    expect(formatLockRemaining(600_000)).toBe('10 dk kaldı')
+    expect(formatLockRemaining(60_000)).toBe('1 dk kaldı')
+    expect(formatLockRemaining(59_000)).toBe("1 dk'dan az kaldı")
+    expect(formatLockRemaining(0)).toBe('süresi doldu')
   })
 })

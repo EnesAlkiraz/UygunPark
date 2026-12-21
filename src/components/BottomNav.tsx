@@ -5,7 +5,7 @@ import { NAV } from '@/lib/i18n/tr'
 const tabs = [
   { to: '/harita', label: NAV.harita, Icon: MapIcon },
   { to: '/paylas', label: NAV.paylas, Icon: ShareIcon },
-  { to: '/oduller', label: 'Jeton', Icon: CoinIcon },
+  { to: '/oduller', label: NAV.jetonlar, Icon: CoinIcon },
   { to: '/profil', label: NAV.profil, Icon: ProfileIcon },
 ] as const
 
@@ -20,7 +20,7 @@ export function BottomNav() {
           <li key={tab.to}>
             <NavLink
               className={({ isActive }) =>
-                `flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-[0.65rem] font-medium transition-all duration-200 sm:text-xs ${
+                `flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-all duration-200 ${
                   isActive ? '-translate-y-0.5 text-accent-dark' : 'text-muted'
                 }`
               }

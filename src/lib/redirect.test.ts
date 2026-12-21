@@ -8,10 +8,11 @@ describe('safeRedirectPath', () => {
   })
 
   it('dış ve auth yollarını reddeder', () => {
-    expect(safeRedirectPath('https://evil.example/x')).toBe('/profil')
-    expect(safeRedirectPath('//evil.example')).toBe('/profil')
-    expect(safeRedirectPath('/giris')).toBe('/profil')
-    expect(safeRedirectPath('/kayit')).toBe('/profil')
-    expect(safeRedirectPath(null)).toBe('/profil')
+    expect(safeRedirectPath('https://evil.example/x')).toBe('/harita')
+    expect(safeRedirectPath('//evil.example')).toBe('/harita')
+    expect(safeRedirectPath('/giris')).toBe('/harita')
+    expect(safeRedirectPath('/kayit')).toBe('/harita')
+    expect(safeRedirectPath(null)).toBe('/harita')
+    expect(safeRedirectPath(undefined)).toBe('/harita')
   })
 })

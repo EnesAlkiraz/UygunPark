@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { PermissionCallout } from '@/components/PermissionCallout'
 import { buttonClass, fieldClass, secondaryButtonClass } from '@/components/Screen'
 import { PERMISSIONS } from '@/lib/i18n/tr'
+import { PHOTO_ACCEPT, PHOTO_HEIC_HINT } from '@/features/spots/constants'
 import { isDemoMode } from '@/features/auth/authService'
 import {
   arrivalAccuracyIssue,
@@ -123,18 +124,38 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
   const busy = locBusy || photoBusy || submitBusy
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center" role="presentation">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+      role="presentation"
+    >
       <button className="absolute inset-0 cursor-default" type="button" aria-label="Doğrulamayı kapat" onClick={onClose} />
       <div
-        className="relative z-10 flex max-h-[min(90dvh,36rem)] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-2xl bg-surface p-4 shadow-xl"
+        className="relative z-10 flex h-[min(100dvh,100%)] max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-surface shadow-xl sm:h-auto sm:max-h-[min(90dvh,36rem)] sm:rounded-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-ink">
-          Park ettim
-        </h2>
-        <p className="text-sm text-muted">Konum ve fotoğraf doğrulanınca ilan kapanır ve jeton yazılır.</p>
+        <div className="sticky top-0 z-10 shrink-0 border-b border-slate-200/80 bg-surface px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h2 id={titleId} className="break-words text-lg font-semibold leading-snug text-ink">
+                Park ettim
+              </h2>
+              <p className="mt-1 text-sm text-muted">Konum ve fotoğraf doğrulanınca ilan kapanır ve jeton yazılır.</p>
+            </div>
+            <button
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink active:bg-canvas"
+              type="button"
+              aria-label="Doğrulamayı kapat"
+              onClick={onClose}
+            >
+              <svg className="size-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
 
         <section className="flex flex-col gap-2 rounded-2xl border border-slate-100 p-3">
           <p className="text-sm font-semibold text-ink">1. Konum doğrulaması</p>
@@ -157,16 +178,17 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
         <section className="flex flex-col gap-2 rounded-2xl border border-slate-100 p-3">
           <p className="text-sm font-semibold text-ink">2. Fotoğraf doğrulaması</p>
           <PermissionCallout title="Kamera / galeri" body={PERMISSIONS.cameraWhy} />
-          <p id="park-photo-rule" className="rounded-xl bg-mint px-3 py-2 text-sm text-accent-dark">
-            Plaka ve yüz görünmesin; kadrajda kişi veya plaka olmasın.
+          <p id="park-photo-rule" className="text-sm text-accent-dark">
+            Kişi ve plaka görünmesin.
           </p>
+          <p className="text-sm text-muted">{PHOTO_HEIC_HINT}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center text-center`}>
               Fotoğraf çek
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/heic"
+                accept={PHOTO_ACCEPT}
                 capture="environment"
                 aria-describedby="park-photo-rule"
                 disabled={busy}
@@ -178,7 +200,7 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/heic"
+                accept={PHOTO_ACCEPT}
                 aria-describedby="park-photo-rule"
                 disabled={busy}
                 onChange={(event) => void onFile(event.target.files?.[0])}
@@ -211,6 +233,7 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
         <button className={secondaryButtonClass} type="button" disabled={submitBusy} onClick={onClose}>
           Vazgeç
         </button>
+        </div>
       </div>
     </div>
   )

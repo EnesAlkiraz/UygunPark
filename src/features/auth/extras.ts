@@ -1,13 +1,18 @@
 import { z } from 'zod'
-import { DEFAULT_DOOR_CLEARANCE, DOOR_CLEARANCES, VEHICLE_CLASSES, type DoorClearance, type VehicleClass } from '@/types'
+import { normalizeVehicleClass, type VehicleClass } from '@/constants/vehicleTypes'
+import { DEFAULT_DOOR_CLEARANCE, DOOR_CLEARANCES, type DoorClearance } from '@/types'
 
 const extrasSchema = z.object({
-  vehicleClass: z.enum(VEHICLE_CLASSES).nullable(),
+  vehicleClass: z.string().nullable(),
   doorClearance: z.enum(DOOR_CLEARANCES),
   deletionRequested: z.boolean(),
 })
 
-export type ProfileExtras = z.infer<typeof extrasSchema>
+export type ProfileExtras = {
+  vehicleClass: VehicleClass | null
+  doorClearance: DoorClearance
+  deletionRequested: boolean
+}
 
 function extrasKey(userId: string): string {
   return `uygunpark.profile.${userId}`
@@ -29,7 +34,11 @@ export function readProfileExtras(userId: string): ProfileExtras {
   try {
     const parsed: unknown = JSON.parse(raw) as unknown
     const result = extrasSchema.safeParse(parsed)
-    return result.success ? result.data : fallback
+    if (!result.success) return fallback
+    return {
+      ...result.data,
+      vehicleClass: normalizeVehicleClass(result.data.vehicleClass),
+    }
   } catch {
     return fallback
   }

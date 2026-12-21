@@ -31,7 +31,7 @@ export function ResetPasswordPage() {
         next[key] = issue.message
       }
       setFieldErrors(next)
-      setStatus(errorStatus('Formu kontrol edin.'))
+      setStatus(errorStatus('Formu kontrol et.'))
       return
     }
     setFieldErrors({})
@@ -91,7 +91,7 @@ export function ResetPasswordPage() {
           Parolayı kaydet
         </button>
       </form>
-      <Link className="text-sm text-accent underline" to="/giris">
+      <Link className="text-sm font-medium text-accent-dark underline" to="/giris">
         Girişe dön
       </Link>
     </Screen>
