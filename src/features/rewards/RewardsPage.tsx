@@ -8,7 +8,7 @@ import {
   type LedgerItem,
   type RewardCatalogItem,
 } from '@/features/rewards/rewardService'
-import { PARK_EARN, SHARE_EARN } from '@/features/rewards/tokenRules'
+import { PARK_EARN, SHARE_EARN, TOKEN_TL_VALUE, rewardTlValue } from '@/features/rewards/tokenRules'
 import { FormNotice } from '@/components/FormNotice'
 import { EmptyState, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
 import { Screen, cardClass, secondaryButtonClass } from '@/components/Screen'
@@ -339,6 +339,7 @@ export function RewardsPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold text-ink">Ödül kataloğu</h2>
+        <p className="text-sm text-muted">1 jeton = {TOKEN_TL_VALUE} TL</p>
         {catalog.length === 0 ? (
           <EmptyState title={ASYNC.emptyCatalog} />
         ) : (
@@ -354,7 +355,9 @@ export function RewardsPage() {
                 <div className="flex flex-col gap-3 p-4">
                   <div className="min-w-0">
                     <p className="text-base font-semibold leading-snug text-ink">{item.title}</p>
-                    <p className="mt-1 text-sm text-muted">{visual.blurb}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      {formatInteger(rewardTlValue(item.tokenCost))} TL · {visual.blurb}
+                    </p>
                   </div>
                   <button
                     className={

@@ -53,15 +53,15 @@ describe('demo jeton ve ödül', () => {
 
   it('kupon harcaması bakiyeden düşer', async () => {
     resetDemoRewardsForTests()
-    creditDemoTokensForTests(PARKER, 10)
-    expect(demoBalance(PARKER)).toBe(10)
+    creditDemoTokensForTests(PARKER, 25)
+    expect(demoBalance(PARKER)).toBe(25)
     await redeemDemoReward(PARKER, REWARD_YEMEK, crypto.randomUUID())
-    expect(demoBalance(PARKER)).toBe(4)
+    expect(demoBalance(PARKER)).toBe(5)
   })
 
   it('stok bitince ve idempotent tekrarda davranır', async () => {
     resetDemoRewardsForTests()
-    creditDemoTokensForTests(PARKER, 20)
+    creditDemoTokensForTests(PARKER, 60)
     const key = crypto.randomUUID()
     const first = await redeemDemoReward(PARKER, REWARD_YEMEK, key)
     const second = await redeemDemoReward(PARKER, REWARD_YEMEK, key)

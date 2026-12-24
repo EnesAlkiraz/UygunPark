@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { clampLat, clampLng, resolveAccuracy, tileImageUrl } from '@/features/spots/location'
-import { publishBlock } from '@/features/spots/rules'
+import { publishBlock, shareMessage } from '@/features/spots/rules'
 
 describe('paylaşım kuralları', () => {
   it('aşırı enlem/boylamı kırpar', () => {
@@ -28,5 +28,21 @@ describe('paylaşım kuralları', () => {
     expect(publishBlock(now, [now - 30_000])).toBeNull()
     const today = [0, 1, 2, 3, 4].map((item) => now - 60_000 - item)
     expect(publishBlock(now, today)).toBe('Günlük ilan sınırına ulaşıldı.')
+  })
+
+  it('paylaşım hatasını gerçek sebebe göre çevirir', () => {
+    expect(shareMessage(new TypeError('Failed to fetch'))).toMatch(/Ağ bağlantısını/)
+    const enumError = new Error('invalid input value for enum vehicle_class: "commercial"') as Error & {
+      code: string
+    }
+    enumError.code = '22P02'
+    expect(shareMessage(enumError)).toMatch(/Araç sınıfı sunucuda geçersiz/)
+    const daily = new Error('istek sınırı aşıldı') as Error & { code: string }
+    daily.code = '53400'
+    expect(shareMessage(daily)).toMatch(/Günlük ilan sınırına/)
+    const denied = new Error('işlem reddedildi') as Error & { code: string }
+    denied.code = '42501'
+    expect(shareMessage(denied)).toMatch(/Konum, fotoğraf, araç sınıfı/)
+    expect(shareMessage(new Error('Günlük ilan sınırına ulaşıldı.'))).toBe('Günlük ilan sınırına ulaşıldı.')
   })
 })

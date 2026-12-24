@@ -39,36 +39,68 @@ export const shareFieldsSchema = z.object({
   userId: z.uuid('Oturum gerekli.'),
 })
 
-export function shareMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : ''
-  const known =
-    raw.startsWith('Foto') ||
-    raw.startsWith('Günlük') ||
-    raw.startsWith('Kısa') ||
-    raw.startsWith('Gönderim') ||
-    raw.startsWith('Konum') ||
-    raw.startsWith('Enlem') ||
-    raw.startsWith('Boylam') ||
-    raw.startsWith('Yalnızca') ||
-    raw.startsWith('Dosya') ||
-    raw.startsWith('Sıkıştır') ||
-    raw.startsWith('Çözünür') ||
-    raw.startsWith('Görsel') ||
-    raw.startsWith('HEIC') ||
-    raw.startsWith('iPhone') ||
-    raw.startsWith('Çevrimdışı') ||
-    raw.startsWith('İlan') ||
-    raw.startsWith('Araç') ||
-    raw.startsWith('Uzunluk') ||
-    raw.startsWith('Süre') ||
-    raw.startsWith('kayıt')
-  if (known) return raw
-  if (/işlem reddedildi/i.test(raw)) {
-    return 'İlan kaydedilemedi. Konum, fotoğraf, günlük sınır veya hesap durumunu kontrol et.'
+function shareErrorText(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const record = error as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown }
+    const parts = [record.code, record.message, record.details, record.hint].filter(
+      (part): part is string => typeof part === 'string' && part.trim().length > 0,
+    )
+    if (parts.length > 0) return parts.join(' ')
   }
-  if (/istek sınırı/i.test(raw)) return 'Çok fazla deneme. Biraz bekle.'
-  if (/oturum gerekli/i.test(raw)) return 'Oturum gerekli. Yeniden giriş yap.'
+  return error instanceof Error ? error.message : ''
+}
+
+export function shareMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : ''
+  const raw = shareErrorText(error)
+  const known =
+    message.startsWith('Foto') ||
+    message.startsWith('Günlük') ||
+    message.startsWith('Kısa') ||
+    message.startsWith('Gönderim') ||
+    message.startsWith('Konum') ||
+    message.startsWith('Enlem') ||
+    message.startsWith('Boylam') ||
+    message.startsWith('Yalnızca') ||
+    message.startsWith('Dosya') ||
+    message.startsWith('Sıkıştır') ||
+    message.startsWith('Çözünür') ||
+    message.startsWith('Görsel') ||
+    message.startsWith('HEIC') ||
+    message.startsWith('iPhone') ||
+    message.startsWith('Çevrimdışı') ||
+    message.startsWith('İlan') ||
+    message.startsWith('Araç') ||
+    message.startsWith('Uzunluk') ||
+    message.startsWith('Süre') ||
+    message.startsWith('kayıt')
+  if (known) return message
+  if (
+    error instanceof TypeError ||
+    /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_network|offline/i.test(
+      raw,
+    )
+  ) {
+    return 'İlan paylaşılamadı. Ağ bağlantısını kontrol et.'
+  }
+  if (
+    /invalid input value for enum(?:\s+\w+\.|\s+)vehicle_class|22P02.*vehicle_class|vehicle_class.*(?:commercial|ticari)/i.test(
+      raw,
+    )
+  ) {
+    return 'Araç sınıfı sunucuda geçersiz. Ticari araç için veritabanı güncellemesi gerekli.'
+  }
+  if (/istek sınırı|53400/i.test(raw)) {
+    return 'Günlük ilan sınırına ulaşıldı veya çok sık denedin. Biraz bekle.'
+  }
+  if (/işlem reddedildi|42501|23514|check_violation|doğrulama/i.test(raw)) {
+    return 'İlan kaydedilemedi. Konum, fotoğraf, araç sınıfı veya hesap durumunu kontrol et.'
+  }
+  if (/oturum gerekli|jwt|not authenticated|401/i.test(raw)) return 'Oturum gerekli. Yeniden giriş yap.'
   if (/Supabase yapılandırılmadı/i.test(raw)) return 'Sunucu yapılandırması eksik. Daha sonra dene.'
-  if (raw.trim()) return 'İlan paylaşılamadı. Bağlantıyı kontrol edip tekrar dene.'
+  if (/PGRST202|could not find the function|schema cache/i.test(raw)) {
+    return 'İlan servisi sunucuda bulunamadı. Daha sonra dene.'
+  }
+  if (raw.trim()) return toUserMessage(error instanceof Error ? error : new Error(raw))
   return toUserMessage(error)
 }

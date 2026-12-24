@@ -1,6 +1,8 @@
 # Durum
 - Giriş, onboarding ve `/` açılışı tamamlanmış profilde `/harita`ya gider.
 - Harita, paylaşım ve park doğrulama akışları duruyor; ham koordinat kutuları paylaşım formundan kalktı.
+- Ticari araç anahtarı `commercial`; paylaşım hatası ağ, enum, doğrulama ve günlük sınıra göre Türkçe gösterilir.
+- Canlı paylaşım için `commercial` enum SQL’i uygulanmalı; ödül kataloğu 1 jeton = 10 TL.
 - iPhone HEIC kabul edilir; tarayıcı çeviremezse En Uyumlu uyarısı gösterilir.
 - Alt menü ve jeton sayfası **Jetonlar**; sahte TL, seviye ve Transfer kalktı. Kazanma kuralı yazılı.
 - Bildirim nedeni ve notu `report_spot` ile gider. Canlı için `20261221192000_report_reason_note.sql` uygulanmalı.
@@ -11,3 +13,4 @@
 - Görsel dil: zemin `#F8FAFC`, birincil düğme `#047857`, harita kenardan kenara, süre rozetleri ve tek yeşil ana aksiyon.
 - Mobil harita `52dvh` (340–520 px); seçili ilan kartı harita ve legend altında sayfa akışında durur.
 - Jetonlar kataloğunda kapak görselli ödül kartları var; kırık görselde yerel gradient yedek durur.
+- Katalog: akaryakıt 1000 TL / 100 jeton, Yemeksepeti 200 TL / 20 jeton, Spotify 100 TL / 10 jeton.

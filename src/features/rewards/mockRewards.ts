@@ -60,23 +60,23 @@ type StoreShape = {
 const DEFAULT_REWARDS: DemoReward[] = [
   {
     id: 'b1000000-0000-4000-8000-000000000001',
-    title: 'Akaryakıt kuponu (50 TL)',
-    tokenCost: 8,
+    title: 'Akaryakıt kuponu (1000 TL)',
+    tokenCost: 100,
     stock: 3,
     active: true,
     validUntil: new Date(Date.now() + 365 * 86400000).toISOString(),
   },
   {
     id: 'b1000000-0000-4000-8000-000000000002',
-    title: 'Yemeksepeti kuponu (75 TL)',
-    tokenCost: 6,
+    title: 'Yemeksepeti kuponu (200 TL)',
+    tokenCost: 20,
     stock: 3,
     active: true,
     validUntil: new Date(Date.now() + 365 * 86400000).toISOString(),
   },
   {
     id: 'b1000000-0000-4000-8000-000000000003',
-    title: 'Spotify Premium (1 ay)',
+    title: 'Spotify Premium (1 ay, 100 TL)',
     tokenCost: 10,
     stock: 2,
     active: true,
@@ -121,6 +121,18 @@ function defaultStore(now: number): StoreShape {
   }
 }
 
+function syncCatalog(store: StoreShape): void {
+  for (const def of DEFAULT_REWARDS) {
+    const row = store.rewards.find((item) => item.id === def.id)
+    if (!row) {
+      store.rewards.push({ ...def })
+      continue
+    }
+    row.title = def.title
+    row.tokenCost = def.tokenCost
+  }
+}
+
 function hydrate(now = Date.now()): StoreShape {
   if (state) return state
   const store = storage()
@@ -132,6 +144,8 @@ function hydrate(now = Date.now()): StoreShape {
     const raw = store.getItem(STORE_KEY)
     if (raw) {
       state = JSON.parse(raw) as StoreShape
+      syncCatalog(state)
+      persist()
       return state
     }
   } catch {

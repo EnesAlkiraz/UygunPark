@@ -2,6 +2,11 @@ export const PARK_EARN = 1
 export const SHARE_EARN = 2
 export const DAILY_EARN_CAP = 5
 export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000
+export const TOKEN_TL_VALUE = 10
+
+export function rewardTlValue(tokenCost: number): number {
+  return tokenCost * TOKEN_TL_VALUE
+}
 
 export type LedgerKind = 'park_earn' | 'share_earn' | 'reward_spend' | 'reversal'
 

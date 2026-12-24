@@ -8,6 +8,9 @@ describe('fotoğraf kapısı', () => {
     expect(photoStepUnlocked({ vehicleClass: '', lengthBand: '', fillEtaMinutes: null })).toBe(false)
     expect(photoStepUnlocked({ vehicleClass: 'car', lengthBand: '', fillEtaMinutes: 5 })).toBe(false)
     expect(photoStepUnlocked({ vehicleClass: 'car', lengthBand: 'lt_4m', fillEtaMinutes: 10 })).toBe(true)
+    expect(photoStepUnlocked({ vehicleClass: 'commercial', lengthBand: 'gt_4_5', fillEtaMinutes: 10 })).toBe(
+      true,
+    )
   })
 
   it('MIME, boyut ve çözünürlük sınırını uygular', () => {

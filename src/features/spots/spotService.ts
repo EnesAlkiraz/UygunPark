@@ -54,6 +54,19 @@ function photoPath(userId: string, idempotencyKey: string): string {
   return `${userId}/${idempotencyKey}.jpg`
 }
 
+function throwRpcError(
+  error: { message?: string; code?: string; details?: string; hint?: string },
+  fallback: string,
+): never {
+  const wrapped = new Error(error.message || fallback) as Error & {
+    code?: string
+    details?: string
+  }
+  wrapped.code = error.code
+  wrapped.details = [error.details, error.hint].filter(Boolean).join(' ')
+  throw wrapped
+}
+
 async function shareRemoteSpot(input: ShareDraft): Promise<SharedSpot> {
   const parsed = shareFieldsSchema.safeParse(input)
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Formu kontrol et.')
@@ -65,7 +78,12 @@ async function shareRemoteSpot(input: ShareDraft): Promise<SharedSpot> {
     contentType: 'image/jpeg',
     upsert: true,
   })
-  if (uploaded.error) throw new Error('Fotoğraf yüklenemedi.')
+  if (uploaded.error) {
+    if (/failed to fetch|network|load failed/i.test(uploaded.error.message ?? '')) {
+      throwRpcError(uploaded.error, 'Fotoğraf yüklenemedi.')
+    }
+    throw new Error('Fotoğraf yüklenemedi.')
+  }
 
   try {
     const { data, error } = await supabase.rpc('create_parking_spot', {
@@ -78,7 +96,7 @@ async function shareRemoteSpot(input: ShareDraft): Promise<SharedSpot> {
       p_length_band: input.lengthBand,
       p_photo_path: path,
     })
-    if (error) throw new Error(error.message || 'İlan kaydedilemedi.')
+    if (error) throwRpcError(error, 'İlan kaydedilemedi.')
     const body = rpcSchema.safeParse(data)
     if (!body.success) throw new Error('İlan kaydedilemedi. Sunucu yanıtı geçersiz.')
     const signed = await supabase.storage.from('spot-photos').createSignedUrl(path, SIGNED_URL_SECONDS)
