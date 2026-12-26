@@ -17,3 +17,4 @@
 - Jetonlar kataloğunda kapak görselli ödül kartları var; kırık görselde yerel gradient yedek durur.
 - Katalog: akaryakıt 1000 TL / 100 jeton, Yemeksepeti 200 TL / 20 jeton, Spotify 100 TL / 10 jeton.
 - Park ettim modalı haritanın üstünde (`z-[1100]`); harita `isolate` ile Leaflet katmanını kendi kutusunda tutar.
+- `/paylas` uzunluk ve dolma süresi 2 sütun; 3. seçenek tam satır. Enum/CHECK yeni değer kabul etmez.

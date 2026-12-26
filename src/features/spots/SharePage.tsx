@@ -327,49 +327,57 @@ export function SharePage() {
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
           <legend className="text-sm font-semibold text-ink">Uzunluk bandı</legend>
-          {LENGTH_BANDS.map((value) => (
-            <label
-              key={value}
-              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
-                lengthBand === value
-                  ? 'border-accent-dark bg-mint font-medium text-ink'
-                  : 'border-slate-200 bg-surface text-ink'
-              }`}
-            >
-              <input
-                className="sr-only"
-                type="radio"
-                name="lengthBand"
-                value={value}
-                checked={lengthBand === value}
-                onChange={() => setLengthBand(value)}
-              />
-              {LENGTH_BAND_LABELS[value]}
-            </label>
-          ))}
+          <div className="grid grid-cols-2 gap-2">
+            {LENGTH_BANDS.map((value, index) => (
+              <label
+                key={value}
+                className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+                  index === LENGTH_BANDS.length - 1 ? 'col-span-2' : ''
+                } ${
+                  lengthBand === value
+                    ? 'border-accent-dark bg-mint font-medium text-ink'
+                    : 'border-slate-200 bg-surface text-ink'
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="lengthBand"
+                  value={value}
+                  checked={lengthBand === value}
+                  onChange={() => setLengthBand(value)}
+                />
+                {LENGTH_BAND_LABELS[value]}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
           <legend className="text-sm font-semibold text-ink">Tahmini dolma süresi</legend>
-          {FILL_ETAS.map((value) => (
-            <label
-              key={value}
-              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
-                fillEta === value
-                  ? 'border-accent-dark bg-mint font-medium text-ink'
-                  : 'border-slate-200 bg-surface text-ink'
-              }`}
-            >
-              <input
-                className="sr-only"
-                type="radio"
-                name="fillEta"
-                value={value}
-                checked={fillEta === value}
-                onChange={() => setFillEta(value)}
-              />
-              {FILL_ETA_LABELS[value]}
-            </label>
-          ))}
+          <div className="grid grid-cols-2 gap-2">
+            {FILL_ETAS.map((value, index) => (
+              <label
+                key={value}
+                className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
+                  index === FILL_ETAS.length - 1 ? 'col-span-2' : ''
+                } ${
+                  fillEta === value
+                    ? 'border-accent-dark bg-mint font-medium text-ink'
+                    : 'border-slate-200 bg-surface text-ink'
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="fillEta"
+                  value={value}
+                  checked={fillEta === value}
+                  onChange={() => setFillEta(value)}
+                />
+                {FILL_ETA_LABELS[value]}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <fieldset
           className={`${cardClass} flex flex-col gap-2 ${unlocked ? '' : 'opacity-70'}`}
