@@ -214,7 +214,7 @@ export function SpotMap({
     <div className="flex flex-col gap-2">
       <div
         ref={hostRef}
-        className="h-[52dvh] min-h-[340px] max-h-[520px] w-full shrink-0 rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:min-h-0 sm:max-h-none sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
+        className="relative z-0 isolate h-[52dvh] min-h-[340px] max-h-[520px] w-full shrink-0 rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:min-h-0 sm:max-h-none sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
       />
       <div className="flex flex-col gap-2 px-4 py-1">
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink" aria-label="Pin renkleri">

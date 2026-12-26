@@ -10,7 +10,10 @@
 - Destek e-postası `VITE_SUPPORT_EMAIL`; boşsa mailto gizlenir.
 - Kullanıcı metinleri sen dilinde.
 - Service worker kabuk önbelleği `CACHE_VERSION` 7.
+- Canlı ölçek, rate limit ve OSM tile kararı: `docs/canli-olcek-ve-guvenlik-plani.md`. Demo tile OSM; yüksek trafikte MapTiler.
+- Slow 3G + dar mobil açılış doğrulandı; ilk JS `index` gzip ~199 kB, Leaflet ayrı chunk.
 - Görsel dil: zemin `#F8FAFC`, birincil düğme `#047857`, harita kenardan kenara, süre rozetleri ve tek yeşil ana aksiyon.
 - Mobil harita `52dvh` (340–520 px); seçili ilan kartı harita ve legend altında sayfa akışında durur.
 - Jetonlar kataloğunda kapak görselli ödül kartları var; kırık görselde yerel gradient yedek durur.
 - Katalog: akaryakıt 1000 TL / 100 jeton, Yemeksepeti 200 TL / 20 jeton, Spotify 100 TL / 10 jeton.
+- Park ettim modalı haritanın üstünde (`z-[1100]`); harita `isolate` ile Leaflet katmanını kendi kutusunda tutar.

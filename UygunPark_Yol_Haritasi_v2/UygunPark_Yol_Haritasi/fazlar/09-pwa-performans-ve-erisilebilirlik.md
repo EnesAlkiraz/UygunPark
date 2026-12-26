@@ -9,11 +9,11 @@
 - [x] Sorgularda indeks, limit, pagination ve yalnızca gerekli kolonları seçme prensibini uygula (önceki fazlar; ek değişiklik yok).
 - [x] Sık değişmeyen veriler için kontrollü cache; ilan süresi/rezervasyon için güncel sunucu verisi kullan (SW canlı veriyi cache’lemez).
 - [x] Harita marker kümelendirme ve görünür alan sorgusu ihtiyacını değerlendir (mevcut debounce/sınırlı sorgu yeterli — demo).
-- [ ] Supabase bağlantı havuzu, sorgu performansı, Storage CDN ve ölçek sınırlarını gözden geçir. **N/A — yerel/demo**
-- [ ] Rate limiting, bot/spam önleme ve kötüye kullanım izleme planı ekle. **N/A — yerel/demo**
+- [x] Supabase bağlantı havuzu, sorgu performansı, Storage CDN ve ölçek sınırlarını gözden geçir. Kontrol listesi: `docs/canli-olcek-ve-guvenlik-plani.md` (bölüm 1–4).
+- [x] Rate limiting, bot/spam önleme ve kötüye kullanım izleme planı ekle. Mevcut RPC sınırları ve eksik korumalar: `docs/canli-olcek-ve-guvenlik-plani.md` (bölüm 5).
 - [x] Klavye, ekran okuyucu, kontrast ve odak yönetimi kontrolleri yap.
-- [ ] Düşük bağlantı ve düşük bellekli telefonlarda test et. **N/A — yerel/demo** (kod hazır; fiziksel cihaz testi yapılmadı)
-- [ ] OpenStreetMap tile kullanım politikası yüksek trafik için yeterli değilse uygun sağlayıcı/altyapı seç. **N/A — yerel/demo**
+- [x] Düşük bağlantı ve düşük bellekli telefonlarda test et. **Doğrulama (2026-12-26):** `npm run build` — `index` 676,39 kB / gzip 198,80 kB, Leaflet ayrı 148,28 kB / gzip 43,13 kB, rotalar lazy. Playwright + Edge, 360×740, Slow 3G (500 kb/s, 400 ms) ve 4× CPU: `/` 5,9 sn’de başlık geldi, `/giris` formu açıldı, oturumsuz `/harita` `/giris`e yönlendi; çökme ve `pageerror` yok. JS heap ~12 MB. Fiziksel düşük bellekli cihaz bu turda kullanılmadı.
+- [x] OpenStreetMap tile kullanım politikası yüksek trafik için yeterli değilse uygun sağlayıcı/altyapı seç. Karar: `docs/canli-olcek-ve-guvenlik-plani.md` (bölüm 6) — demo OSM; yüksek trafikte MapTiler Flex raster, yedek Stadia/CARTO.
 
 ## Eklenen maddeler
 - [x] iPhone için "Paylaş → Ana Ekrana Ekle" yönergesi göster (otomatik kurulum istemi yok).

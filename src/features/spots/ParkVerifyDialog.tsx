@@ -49,6 +49,18 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
     }
   }, [])
 
+  useEffect(() => {
+    const html = document.documentElement
+    const previousHtmlOverflow = html.style.overflow
+    const previousBodyOverflow = document.body.style.overflow
+    html.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = previousHtmlOverflow
+      document.body.style.overflow = previousBodyOverflow
+    }
+  }, [])
+
   async function verifyLocation(): Promise<void> {
     if (locBusy || submitBusy) return
     setLocBusy(true)
@@ -125,7 +137,7 @@ export function ParkVerifyDialog({ userId, spot, onClose, onSuccess }: ParkVerif
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[1100] flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
       role="presentation"
     >
       <button className="absolute inset-0 cursor-default" type="button" aria-label="Doğrulamayı kapat" onClick={onClose} />
