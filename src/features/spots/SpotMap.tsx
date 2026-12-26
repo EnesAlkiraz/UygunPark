@@ -2,7 +2,11 @@ import { useEffect, useRef } from 'react'
 import type { LatLngBounds, Map as LeafletMap, Marker } from 'leaflet'
 import { readTileUrlTemplate } from '@/features/spots/mapConfig'
 import { DEFAULT_PIN } from '@/features/spots/constants'
-import { pinColorForRemaining, type MapBounds, type RankedSpot } from '@/features/spots/searchLogic'
+import {
+  pinColorForRemaining,
+  type MapBounds,
+  type RankedSpot,
+} from '@/features/spots/searchLogic'
 
 type SpotMapProps = {
   centerLat: number
@@ -37,7 +41,11 @@ function userDotIcon(leaflet: typeof import('leaflet')) {
   })
 }
 
-function spotPinIcon(leaflet: typeof import('leaflet'), color: string, selected: boolean) {
+function spotPinIcon(
+  leaflet: typeof import('leaflet'),
+  color: string,
+  selected: boolean,
+) {
   const pin = selected ? 26 : 22
   return leaflet.divIcon({
     className: '',
@@ -103,7 +111,8 @@ export function SpotMap({
         })
         leaflet
           .tileLayer(readTileUrlTemplate(), {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            attribution:
+              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             maxZoom: 19,
           })
           .addTo(map)
@@ -123,9 +132,18 @@ export function SpotMap({
         }
         const uLat = userRef.current.lat
         const uLng = userRef.current.lng
-        if (uLat !== null && uLng !== null && Number.isFinite(uLat) && Number.isFinite(uLng)) {
+        if (
+          uLat !== null &&
+          uLng !== null &&
+          Number.isFinite(uLat) &&
+          Number.isFinite(uLng)
+        ) {
           userMarkerRef.current = leaflet
-            .marker([uLat, uLng], { icon: userDotIcon(leaflet), zIndexOffset: 800, interactive: false })
+            .marker([uLat, uLng], {
+              icon: userDotIcon(leaflet),
+              zIndexOffset: 800,
+              interactive: false,
+            })
             .addTo(map)
         }
         for (const spot of spotsRef.current) {
@@ -181,7 +199,9 @@ export function SpotMap({
     const map = mapRef.current
     if (!map) return
     if (Number.isFinite(centerLat) && Number.isFinite(centerLng)) {
-      map.setView([centerLat, centerLng], Math.max(map.getZoom(), 15), { animate: true })
+      map.setView([centerLat, centerLng], Math.max(map.getZoom(), 15), {
+        animate: true,
+      })
       window.requestAnimationFrame(() => {
         map.invalidateSize()
       })
@@ -195,7 +215,12 @@ export function SpotMap({
       const leaflet = leafletRef.current ?? (await import('leaflet'))
       const lat = userRef.current.lat
       const lng = userRef.current.lng
-      if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      if (
+        lat === null ||
+        lng === null ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng)
+      ) {
         userMarkerRef.current?.remove()
         userMarkerRef.current = null
         return
@@ -205,19 +230,26 @@ export function SpotMap({
         return
       }
       userMarkerRef.current = leaflet
-        .marker([lat, lng], { icon: userDotIcon(leaflet), zIndexOffset: 800, interactive: false })
+        .marker([lat, lng], {
+          icon: userDotIcon(leaflet),
+          zIndexOffset: 800,
+          interactive: false,
+        })
         .addTo(map)
     })()
   }, [userLat, userLng, locateNonce])
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="uygunpark-map-shell relative z-0 isolate flex flex-col gap-2">
       <div
         ref={hostRef}
-        className="relative z-0 isolate h-[52dvh] min-h-[340px] max-h-[520px] w-full shrink-0 rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:min-h-0 sm:max-h-none sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
+        className="uygunpark-map relative z-0 isolate h-[52dvh] min-h-[340px] max-h-[520px] w-full shrink-0 overflow-hidden rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:min-h-0 sm:max-h-none sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
       />
       <div className="flex flex-col gap-2 px-4 py-1">
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink" aria-label="Pin renkleri">
+        <ul
+          className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink"
+          aria-label="Pin renkleri"
+        >
           <li className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-accent" aria-hidden />
             10 dk üzeri
@@ -239,7 +271,12 @@ export function SpotMap({
         </ul>
         <p className="text-[13px] text-muted">
           ©{' '}
-          <a className="underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">
+          <a
+            className="underline"
+            href="https://www.openstreetmap.org/copyright"
+            rel="noreferrer"
+            target="_blank"
+          >
             OpenStreetMap
           </a>{' '}
           katkıda bulunanlar

@@ -32,6 +32,24 @@ body {
   outline-offset: 2px;
 }
 
+/* Leaflet iç z-index (400–1000) harita kutusunun dışına taşmasın */
+.leaflet-container,
+.uygunpark-map,
+.uygunpark-map-shell {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+
+#uygunpark-overlay-root {
+  position: relative;
+  z-index: 1100;
+}
+
+.uygunpark-overlay {
+  z-index: 1100;
+}
+
 .leaflet-control-zoom.leaflet-bar {
   overflow: visible !important;
   border: 0 !important;
