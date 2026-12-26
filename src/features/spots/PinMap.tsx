@@ -49,6 +49,7 @@ export function PinMap({
           zoom: 16,
           zoomControl: true,
         })
+        map.attributionControl?.setPrefix(false)
         leaflet
           .tileLayer(readTileUrlTemplate(), {
             attribution:
@@ -108,37 +109,38 @@ export function PinMap({
   }, [lat, lng, recenterKey])
 
   return (
-    <div className="uygunpark-map-shell relative z-0 isolate flex flex-col gap-2">
-      <div className="uygunpark-map-shell relative z-0 isolate">
+    <div className="uygunpark-map-shell relative z-0 isolate flex flex-col gap-2 overflow-hidden rounded-2xl">
+      <div className="uygunpark-map-shell relative z-0 isolate overflow-hidden rounded-2xl">
         <div
           ref={hostRef}
-          className="uygunpark-map relative z-0 isolate h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-inner sm:h-56"
+          className="uygunpark-map relative z-0 isolate h-48 w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-surface shadow-inner sm:h-56"
           role="application"
           aria-label="Park konumu haritası. Pini sürükleyerek konumu ayarla."
         />
         {onLocate ? (
           <button
             type="button"
-            className="absolute top-3 right-3 z-[1000] min-h-11 rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold text-accent-dark shadow-md backdrop-blur active:scale-95 disabled:opacity-60"
+            className="absolute top-3 right-3 z-[1000] inline-flex min-h-11 max-w-[calc(100%-4.75rem)] items-center justify-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3 py-2 text-xs font-semibold text-accent-dark shadow-md backdrop-blur active:scale-95 disabled:opacity-70"
             disabled={locating}
+            aria-busy={locating}
+            aria-label={locating ? 'Konum alınıyor' : 'Pini konuma taşı'}
             onClick={() => void onLocate()}
           >
-            {locating ? 'Konum alınıyor…' : 'Pini konuma taşı'}
+            {locating ? (
+              <>
+                <span
+                  className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent-dark/25 border-t-accent-dark"
+                  aria-hidden
+                />
+                <span className="truncate">Alınıyor</span>
+              </>
+            ) : (
+              <span className="truncate">Pini konuma taşı</span>
+            )}
           </button>
         ) : null}
       </div>
-      <p className="text-xs text-muted">
-        ©{' '}
-        <a
-          className="underline"
-          href="https://www.openstreetmap.org/copyright"
-          rel="noreferrer"
-          target="_blank"
-        >
-          OpenStreetMap
-        </a>{' '}
-        katkıda bulunanlar · Pini sürükleyerek düzelt
-      </p>
+      <p className="px-1 text-[11px] text-muted">Pini sürükleyerek düzelt</p>
     </div>
   )
 }

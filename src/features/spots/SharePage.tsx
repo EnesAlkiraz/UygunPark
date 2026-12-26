@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { PermissionCallout } from '@/components/PermissionCallout'
-import { ReportDialog } from '@/components/ReportDialog'
+import { CameraIcon, CheckIcon, ImageIcon } from '@/components/UiIcons'
 import { EmptyState, OfflineBar, SuccessPanel } from '@/components/ui/AsyncPanels'
 import { FieldError, FormNotice } from '@/components/FormNotice'
 import {
@@ -35,7 +35,7 @@ import { notifySpotsChanged, prepareDemoSearchAround } from '@/features/spots/se
 import { recodePhoto, type EncodedPhoto } from '@/features/spots/photo'
 import { PinMap } from '@/features/spots/PinMap'
 import { photoStepUnlocked, shareMessage } from '@/features/spots/rules'
-import { cancelSpot, reportSpot, saveLocalPhotoReport, shareSpot, type SharedSpot } from '@/features/spots/spotService'
+import { cancelSpot, shareSpot, type SharedSpot } from '@/features/spots/spotService'
 import { useAuth } from '@/hooks/useAuth'
 import { errorStatus, idleStatus, loadingStatus, successStatus, type FormStatus } from '@/lib/formStatus'
 import type { DbLengthBand, DbVehicleClass } from '@/types'
@@ -63,8 +63,6 @@ export function SharePage() {
   const [failed, setFailed] = useState(false)
   const [mapRecenterKey, setMapRecenterKey] = useState(0)
   const [locatingPin, setLocatingPin] = useState(false)
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reportBusy, setReportBusy] = useState(false)
   const bootstrapped = useRef(false)
 
   const unlocked = photoStepUnlocked({
@@ -231,26 +229,6 @@ export function SharePage() {
     }
   }
 
-  async function onReport(reason: string, note: string): Promise<void> {
-    if (!session || busy) return
-    setReportBusy(true)
-    setStatus(loadingStatus)
-    try {
-      if (spot) {
-        await reportSpot(session.user.id, spot.id, { reason, note })
-      } else {
-        saveLocalPhotoReport({ userId: session.user.id, reason, note })
-      }
-      setReportOpen(false)
-      setStatus(successStatus('Bildirimin alındı. Teşekkürler.'))
-    } catch (error) {
-      setStatus(errorStatus(shareMessage(error)))
-      throw error
-    } finally {
-      setReportBusy(false)
-    }
-  }
-
   function resetForm(): void {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current)
     previewRef.current = null
@@ -304,38 +282,39 @@ export function SharePage() {
       <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
           <legend className="text-sm font-semibold text-ink">Araç sınıfı</legend>
-          {DB_VEHICLE_CLASSES.map((value) => (
-            <label
-              key={value}
-              className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
-                vehicleClass === value
-                  ? 'border-accent-dark bg-mint font-medium text-ink'
-                  : 'border-slate-200 bg-surface text-ink'
-              }`}
-            >
-              <input
-                className="sr-only"
-                type="radio"
-                name="vehicleClass"
-                value={value}
-                checked={vehicleClass === value}
-                onChange={() => setVehicleClass(value)}
-              />
-              {VEHICLE_CLASS_LABELS[value]}
-            </label>
-          ))}
+          <div className="grid grid-cols-2 gap-2">
+            {DB_VEHICLE_CLASSES.map((value) => (
+              <label
+                key={value}
+                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 text-sm ${
+                  vehicleClass === value
+                    ? 'border-accent-dark bg-mint font-semibold text-ink'
+                    : 'border-slate-200 bg-surface text-ink'
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="vehicleClass"
+                  value={value}
+                  checked={vehicleClass === value}
+                  onChange={() => setVehicleClass(value)}
+                />
+                <span className="min-w-0 leading-snug">{VEHICLE_CLASS_LABELS[value]}</span>
+                {vehicleClass === value ? <CheckIcon className="size-4 shrink-0 text-accent-dark" /> : null}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
           <legend className="text-sm font-semibold text-ink">Uzunluk bandı</legend>
           <div className="grid grid-cols-2 gap-2">
-            {LENGTH_BANDS.map((value, index) => (
+            {LENGTH_BANDS.map((value) => (
               <label
                 key={value}
-                className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
-                  index === LENGTH_BANDS.length - 1 ? 'col-span-2' : ''
-                } ${
+                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 text-sm ${
                   lengthBand === value
-                    ? 'border-accent-dark bg-mint font-medium text-ink'
+                    ? 'border-accent-dark bg-mint font-semibold text-ink'
                     : 'border-slate-200 bg-surface text-ink'
                 }`}
               >
@@ -347,7 +326,8 @@ export function SharePage() {
                   checked={lengthBand === value}
                   onChange={() => setLengthBand(value)}
                 />
-                {LENGTH_BAND_LABELS[value]}
+                <span className="min-w-0 leading-snug">{LENGTH_BAND_LABELS[value]}</span>
+                {lengthBand === value ? <CheckIcon className="size-4 shrink-0 text-accent-dark" /> : null}
               </label>
             ))}
           </div>
@@ -355,14 +335,12 @@ export function SharePage() {
         <fieldset className={`${cardClass} flex flex-col gap-2`} disabled={busy}>
           <legend className="text-sm font-semibold text-ink">Tahmini dolma süresi</legend>
           <div className="grid grid-cols-2 gap-2">
-            {FILL_ETAS.map((value, index) => (
+            {FILL_ETAS.map((value) => (
               <label
                 key={value}
-                className={`flex min-h-11 w-full cursor-pointer items-center rounded-2xl border px-3 text-sm ${
-                  index === FILL_ETAS.length - 1 ? 'col-span-2' : ''
-                } ${
+                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 text-sm ${
                   fillEta === value
-                    ? 'border-accent-dark bg-mint font-medium text-ink'
+                    ? 'border-accent-dark bg-mint font-semibold text-ink'
                     : 'border-slate-200 bg-surface text-ink'
                 }`}
               >
@@ -374,7 +352,8 @@ export function SharePage() {
                   checked={fillEta === value}
                   onChange={() => setFillEta(value)}
                 />
-                {FILL_ETA_LABELS[value]}
+                <span className="min-w-0 leading-snug">{FILL_ETA_LABELS[value]}</span>
+                {fillEta === value ? <CheckIcon className="size-4 shrink-0 text-accent-dark" /> : null}
               </label>
             ))}
           </div>
@@ -390,9 +369,12 @@ export function SharePage() {
           </p>
           <p className="text-sm text-muted">{PHOTO_HEIC_HINT}</p>
           {unlocked ? null : <FieldError message="Önce araç sınıfı, uzunluk ve süreyi seç." />}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center gap-2 text-center`}>
-              <span aria-hidden>📷</span> Fotoğraf çek
+          <div className="grid grid-cols-2 gap-2">
+            <label className="relative flex min-h-[5.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-canvas px-2 py-3 text-center shadow-sm active:scale-[0.99]">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-mint text-accent-dark">
+                <CameraIcon className="size-5" />
+              </span>
+              <span className="text-sm font-semibold text-ink">Fotoğraf çek</span>
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
@@ -403,8 +385,11 @@ export function SharePage() {
                 onChange={(event) => void onFile(event.target.files?.[0])}
               />
             </label>
-            <label className={`${secondaryButtonClass} relative flex cursor-pointer items-center justify-center text-center`}>
-              Galeriden ekle
+            <label className="relative flex min-h-[5.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-canvas px-2 py-3 text-center shadow-sm active:scale-[0.99]">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-mint text-accent-dark">
+                <ImageIcon className="size-5" />
+              </span>
+              <span className="text-sm font-semibold text-ink">Galeriden ekle</span>
               <input
                 className="absolute inset-0 cursor-pointer opacity-0"
                 type="file"
@@ -425,9 +410,6 @@ export function SharePage() {
             />
           ) : null}
         </fieldset>
-        <button className={secondaryButtonClass} type="button" disabled={busy} onClick={() => setReportOpen(true)}>
-          Bildir
-        </button>
         <PermissionCallout
           title="Konum izni"
           body={PERMISSIONS.locationWhy}
@@ -506,16 +488,6 @@ export function SharePage() {
       ) : (
         <EmptyState title={ASYNC.emptyShare} />
       )}
-      {reportOpen ? (
-        <ReportDialog
-          title="Paylaşımı bildir"
-          busy={reportBusy}
-          onClose={() => setReportOpen(false)}
-          onSubmit={async ({ reason, note }) => {
-            await onReport(reason, note)
-          }}
-        />
-      ) : null}
     </Screen>
   )
 }

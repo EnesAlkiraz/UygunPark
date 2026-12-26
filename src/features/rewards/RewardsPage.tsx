@@ -217,7 +217,7 @@ export function RewardsPage() {
   const [ledger, setLedger] = useState<LedgerItem[]>([])
   const [status, setStatus] = useState<FormStatus>(idleStatus)
   const [couponCode, setCouponCode] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'none' | 'coupon'>('none')
+  const [panel, setPanel] = useState<'earn' | 'coupon'>('earn')
   const [copied, setCopied] = useState(false)
   const online = useOnline()
   const initialLoading = balance === null && status.kind === 'idle'
@@ -298,26 +298,37 @@ export function RewardsPage() {
         </p>
       </section>
 
-      <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1" aria-label="Jeton işlemleri">
-        <Link
-          className="flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold text-ink"
-          to="/paylas"
+      <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Jeton işlemleri">
+        <button
+          className={
+            panel === 'earn'
+              ? 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-white px-3 text-sm font-semibold text-emerald-700 shadow-sm'
+              : 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-3 text-sm font-medium text-ink'
+          }
+          type="button"
+          role="tab"
+          aria-selected={panel === 'earn'}
+          onClick={() => setPanel('earn')}
         >
           Jeton kazan
-        </Link>
+        </button>
         <button
           className={
             panel === 'coupon'
-              ? 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-white px-3 text-sm font-semibold text-cta shadow-sm'
-              : 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold text-ink'
+              ? 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-white px-3 text-sm font-semibold text-emerald-700 shadow-sm'
+              : 'flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-3 text-sm font-medium text-ink'
           }
           type="button"
-          aria-pressed={panel === 'coupon'}
-          onClick={() => setPanel((current) => (current === 'coupon' ? 'none' : 'coupon'))}
+          role="tab"
+          aria-selected={panel === 'coupon'}
+          onClick={() => setPanel('coupon')}
         >
           Kupon
         </button>
       </div>
+
+      {initialLoading ? <SkeletonBlock /> : null}
+      <FormNotice status={status} />
 
       {panel === 'coupon' ? (
         <section className={`${cardClass} flex flex-col gap-2 text-sm`} role="status">
@@ -332,97 +343,98 @@ export function RewardsPage() {
             <p className="text-muted">Henüz kupon yok. Katalogdan bir ödül kullanınca kod burada görünür.</p>
           )}
         </section>
-      ) : null}
-
-      {initialLoading ? <SkeletonBlock /> : null}
-      <FormNotice status={status} />
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-ink">Ödül kataloğu</h2>
-        <p className="text-sm text-muted">1 jeton = {TOKEN_TL_VALUE} TL</p>
-        {catalog.length === 0 ? (
-          <EmptyState title={ASYNC.emptyCatalog} />
-        ) : (
-          catalog.map((item) => {
-            const insufficient = balance !== null && balance < item.tokenCost
-            const visual = rewardVisual(item.title)
-            return (
-              <article
-                key={item.id}
-                className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface shadow-sm transition-all active:scale-[0.99]"
-              >
-                <RewardCover title={item.title} stock={item.stock} tokenCost={item.tokenCost} />
-                <div className="flex flex-col gap-3 p-4">
-                  <div className="min-w-0">
-                    <p className="text-base font-semibold leading-snug text-ink">{item.title}</p>
-                    <p className="mt-1 text-sm text-muted">
-                      {formatInteger(rewardTlValue(item.tokenCost))} TL · {visual.blurb}
-                    </p>
-                  </div>
-                  <button
-                    className={
-                      insufficient || redeeming
-                        ? 'min-h-11 w-full rounded-2xl bg-slate-100 px-4 text-sm font-semibold text-slate-500'
-                        : 'min-h-11 w-full rounded-2xl bg-mint px-4 text-sm font-semibold text-cta active:scale-95'
-                    }
-                    type="button"
-                    disabled={insufficient || redeeming}
-                    onClick={() => void onRedeem(item.id)}
+      ) : (
+        <>
+          <p className="text-sm text-muted">
+            Jeton kazanmak için yer paylaş veya doğrulanmış varış yap.{' '}
+            <Link className="font-medium text-accent-dark underline" to="/paylas">
+              Paylaş
+            </Link>
+          </p>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold text-ink">Ödül kataloğu</h2>
+            <p className="text-sm text-muted">1 jeton = {TOKEN_TL_VALUE} TL</p>
+            {catalog.length === 0 ? (
+              <EmptyState title={ASYNC.emptyCatalog} />
+            ) : (
+              catalog.map((item) => {
+                const insufficient = balance !== null && balance < item.tokenCost
+                const visual = rewardVisual(item.title)
+                return (
+                  <article
+                    key={item.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200/70 bg-surface shadow-sm transition-all active:scale-[0.99]"
                   >
-                    {insufficient ? 'Yetersiz jeton' : 'Kullan'}
-                  </button>
-                </div>
-              </article>
-            )
-          })
-        )}
-      </section>
+                    <RewardCover title={item.title} stock={item.stock} tokenCost={item.tokenCost} />
+                    <div className="flex flex-col gap-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-base font-semibold leading-snug text-ink">{item.title}</p>
+                          <p className="mt-1 text-sm leading-snug text-muted">
+                            {formatInteger(rewardTlValue(item.tokenCost))} TL · {visual.blurb}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-accent-dark">
+                          {formatInteger(item.tokenCost)} jeton
+                        </span>
+                      </div>
+                      <button
+                        className={
+                          insufficient || redeeming
+                            ? 'min-h-11 w-full rounded-2xl bg-slate-100 px-4 text-sm font-semibold text-slate-500'
+                            : 'min-h-11 w-full rounded-2xl bg-mint px-4 text-sm font-semibold text-cta active:scale-95'
+                        }
+                        type="button"
+                        disabled={insufficient || redeeming}
+                        onClick={() => void onRedeem(item.id)}
+                      >
+                        {insufficient ? 'Yetersiz jeton' : 'Kullan'}
+                      </button>
+                    </div>
+                  </article>
+                )
+              })
+            )}
+          </section>
 
-      {couponCode && panel !== 'coupon' ? (
-        <section className={`${cardClass} flex flex-col gap-2`} role="status">
-          <p className="break-all font-mono text-sm">Kupon kodu: {couponCode}</p>
-          <button className={secondaryButtonClass} type="button" onClick={() => void copyCoupon()}>
-            {copied ? 'Kopyalandı' : 'Kopyala'}
-          </button>
-        </section>
-      ) : null}
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold text-ink">Son hareketler</h2>
-        {ledger.length === 0 ? (
-          <EmptyState title={ASYNC.emptyLedger} />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {ledger.map((row) => {
-              const earned = row.amount > 0
-              return (
-                <li key={row.id} className={`${cardClass} flex items-start gap-3 text-sm`}>
-                  <span
-                    className={
-                      earned
-                        ? 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-emerald-200/70 bg-emerald-50'
-                        : 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50'
-                    }
-                  >
-                    <LedgerIcon amount={row.amount} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink">
-                      {row.description || row.kindLabel}
-                      <span className={earned ? ' text-accent-dark' : ' text-muted'}>
-                        {' '}
-                        ({earned ? '+' : ''}
-                        {row.amount} Jeton)
+          <section className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold text-ink">Son hareketler</h2>
+            {ledger.length === 0 ? (
+              <EmptyState title={ASYNC.emptyLedger} />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {ledger.map((row) => {
+                  const earned = row.amount > 0
+                  return (
+                    <li key={row.id} className={`${cardClass} flex items-start gap-3 text-sm`}>
+                      <span
+                        className={
+                          earned
+                            ? 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-emerald-200/70 bg-emerald-50'
+                            : 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50'
+                        }
+                      >
+                        <LedgerIcon amount={row.amount} />
                       </span>
-                    </p>
-                    <p className="text-xs text-muted">{formatDateTime(row.createdAt)}</p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-ink">
+                          {row.description || row.kindLabel}
+                          <span className={earned ? ' text-accent-dark' : ' text-muted'}>
+                            {' '}
+                            ({earned ? '+' : ''}
+                            {row.amount} Jeton)
+                          </span>
+                        </p>
+                        <p className="text-xs text-muted">{formatDateTime(row.createdAt)}</p>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
     </Screen>
   )
 }

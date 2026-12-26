@@ -5,7 +5,7 @@ import { FormNotice } from '@/components/FormNotice'
 import { PermissionCallout } from '@/components/PermissionCallout'
 import { ParkVerifyDialog } from '@/features/spots/ParkVerifyDialog'
 import { ReportDialog } from '@/components/ReportDialog'
-import { EmptyState, ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
+import { ErrorPanel, OfflineBar, SkeletonBlock } from '@/components/ui/AsyncPanels'
 import {
   buttonClass,
   cardClass,
@@ -357,8 +357,8 @@ export function SearchPage() {
 
   return (
     <Screen flush>
-      <div className="flex flex-col gap-3 overflow-y-auto pb-24">
-        <div className="z-[500] shrink-0 space-y-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+      <div className="flex flex-col gap-3 overflow-x-hidden overflow-y-auto pb-24">
+        <div className="z-[500] shrink-0 space-y-2 bg-canvas px-4 pt-2 pb-1">
           {!online ? <OfflineBar /> : null}
           <div className="flex items-center gap-2">
             <span className="shrink-0 text-lg font-bold text-accent-dark">UygunPark</span>
@@ -375,9 +375,9 @@ export function SearchPage() {
               </Link>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/95 p-1 shadow-sm backdrop-blur">
             <select
-              className="min-h-11 min-w-0 flex-1 rounded-full border border-slate-200 bg-surface px-3 text-sm font-medium text-ink"
+              className="min-h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-3 text-sm font-semibold text-ink"
               value={vehicleClass}
               aria-label="Araç sınıfı filtresi"
               onChange={(event) => {
@@ -395,15 +395,15 @@ export function SearchPage() {
             </select>
             <button
               type="button"
-              className="min-h-11 shrink-0 rounded-full border border-slate-200 bg-mint px-3 text-sm font-semibold text-accent-dark active:scale-95 disabled:opacity-60"
+              className="min-h-11 shrink-0 rounded-full bg-mint px-3.5 text-sm font-semibold text-accent-dark active:scale-95 disabled:opacity-60"
               disabled={locating}
               onClick={() => void applyMyLocation()}
             >
-              {locating ? 'Alınıyor…' : 'Konumum'}
+              {locating ? 'Alınıyor' : 'Konumum'}
             </button>
           </div>
           {locNote ? (
-            <p className="py-0.5 text-[13px] leading-relaxed text-muted" role="status">
+            <p className="truncate px-1 text-[12px] leading-relaxed text-muted" role="status">
               {locNote}
             </p>
           ) : null}
@@ -548,10 +548,27 @@ export function SearchPage() {
             onBoundsChange={() => undefined}
             onSelect={setSelectedId}
             onMapError={() => setMapBroken(true)}
+            emptyOverlay={
+              spots.length === 0 && status.kind !== 'loading' ? (
+                <div className="pointer-events-auto rounded-2xl border border-slate-200/80 bg-white/95 px-3 py-2.5 text-center shadow-md backdrop-blur">
+                  <p className="text-[13px] leading-snug font-medium text-ink">
+                    Bu konumda, seçili araç sınıfına uygun açık ilan yok.
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted">
+                    Filtreyi değiştir veya Konumum ile 10 km içini yenile.
+                  </p>
+                </div>
+              ) : null
+            }
           />
         ) : (
           <p className="px-4 text-sm text-muted">Harita yüklenemedi; liste görünümü.</p>
         )}
+        {mapBroken && spots.length === 0 && status.kind !== 'loading' ? (
+          <p className="mx-4 rounded-2xl border border-slate-200/80 bg-white px-3 py-2.5 text-center text-[13px] text-muted">
+            Bu konumda, seçili araç sınıfına uygun açık ilan yok. Filtreyi değiştir veya Konumum ile 10 km içini yenile.
+          </p>
+        ) : null}
 
         {selected ? (
           <article className={`${cardClass} mx-4 flex flex-col space-y-3`}>
@@ -654,9 +671,6 @@ export function SearchPage() {
         ) : null}
 
         <div className="flex flex-col gap-2 px-4" role="list">
-          {spots.length === 0 && status.kind !== 'loading' ? (
-            <EmptyState title="Bu konumda, seçili araç sınıfına uygun açık ilan yok. Araç filtresini değiştirin veya Konumum ile 10 km içini yenileyin." />
-          ) : null}
           {spots.map((spot) => (
             <button
               key={spot.id}

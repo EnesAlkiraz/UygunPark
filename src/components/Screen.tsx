@@ -8,7 +8,7 @@ type ScreenProps = {
 }
 
 export const cardClass =
-  'rounded-2xl border border-slate-200/80 bg-surface p-4 shadow-sm'
+  'rounded-2xl border border-slate-200/70 bg-surface p-4 shadow-sm'
 
 export function Screen({ title, children, flush }: ScreenProps) {
   return (
@@ -16,7 +16,7 @@ export function Screen({ title, children, flush }: ScreenProps) {
       className={
         flush
           ? 'flex min-h-[calc(100dvh-3.5rem)] flex-col'
-          : 'mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-lg flex-col gap-4 px-4 py-6 sm:px-6'
+          : 'mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-lg flex-col gap-4 overflow-x-hidden px-4 py-5 sm:px-6'
       }
     >
       {title ? (

@@ -4,17 +4,18 @@
 - Ticari araç anahtarı `commercial`; paylaşım hatası ağ, enum, doğrulama ve günlük sınıra göre Türkçe gösterilir.
 - Canlı paylaşım için `commercial` enum SQL’i uygulanmalı; ödül kataloğu 1 jeton = 10 TL.
 - iPhone HEIC kabul edilir; tarayıcı çeviremezse En Uyumlu uyarısı gösterilir.
-- Alt menü ve jeton sayfası **Jetonlar**; sahte TL, seviye ve Transfer kalktı. Kazanma kuralı yazılı.
+- Alt menü ve jeton sayfası **Jetonlar**. Katalog: 100 / 20 / 10 jeton.
 - Bildirim nedeni ve notu `report_spot` ile gider. Canlı için `20261221192000_report_reason_note.sql` uygulanmalı.
-- Kayıtta parola göster ve 8 karakter ipucu var. E-posta doğrulamada gelen kutusu/spam ve «Doğruladım, devam et» var.
-- Destek e-postası `VITE_SUPPORT_EMAIL`; boşsa mailto gizlenir.
-- Kullanıcı metinleri sen dilinde.
-- Service worker kabuk önbelleği `CACHE_VERSION` 7.
-- Canlı ölçek, rate limit ve OSM tile kararı: `docs/canli-olcek-ve-guvenlik-plani.md`. Demo tile OSM; yüksek trafikte MapTiler.
-- Slow 3G + dar mobil açılış doğrulandı; ilk JS `index` gzip ~199 kB, Leaflet ayrı chunk.
-- Görsel dil: zemin `#F8FAFC`, birincil düğme `#047857`, harita kenardan kenara, süre rozetleri ve tek yeşil ana aksiyon.
-- Mobil harita `52dvh` (340–520 px); seçili ilan kartı harita ve legend altında sayfa akışında durur.
-- Jetonlar kataloğunda kapak görselli ödül kartları var; kırık görselde yerel gradient yedek durur.
-- Katalog: akaryakıt 1000 TL / 100 jeton, Yemeksepeti 200 TL / 20 jeton, Spotify 100 TL / 10 jeton.
-- Haritalar `isolate`; bildirim, park ve ilk kullanım pencereleri body portalında `z-[1100]`. Modal açıkken arka plan kilitlenir.
-- `/paylas` uzunluk ve dolma süresi 2 sütun; 3. seçenek tam satır. Enum/CHECK yeni değer kabul etmez.
+- Bildirim yalnızca `/harita` ve ilan detayında. `/paylas` seçicileri 2 sütun chip.
+- Kullanıcı metinleri sen dilinde. Destek e-postası `VITE_SUPPORT_EMAIL`; boşsa mailto gizlenir.
+- Service worker kabuk önbelleği `CACHE_VERSION` 8.
+- Canlı ölçek ve OSM tile: `docs/canli-olcek-ve-guvenlik-plani.md`. Demo tile OSM.
+- Görsel dil: zemin `#F8FAFC`, vurgu `#059669` / `#047857`, beyaz kartlar.
+- Haritalar `relative z-0 isolate overflow-hidden rounded-2xl`; OSM atfı harita içinde tek ve küçük.
+- Zoom ve `Pini konuma taşı` yüzen cam kontroller. Konum alırken kısa «Alınıyor» + spinner.
+- Mobil harita `58dvh` (360–560 px). Boş ilan kartı harita altında yüzer; legend tek satır pill.
+- `/harita` araç filtresi + Konumum tek kompakt chip satırı.
+- Jetonlar: `Jeton kazan` / `Kupon` segmented control.
+- Profil istatistikleri 3 sütun; menü satırları ikon + ChevronRight gruplu liste.
+- Haritalar isolate; modallar body portalında `z-[1100]`, arka plan kilitli, içerik kendi içinde kayar.
+- Seçili ilan kartı harita ve legend altında sayfa akışında durur.

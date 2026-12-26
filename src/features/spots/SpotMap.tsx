@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { LatLngBounds, Map as LeafletMap, Marker } from 'leaflet'
 import { readTileUrlTemplate } from '@/features/spots/mapConfig'
 import { DEFAULT_PIN } from '@/features/spots/constants'
@@ -19,6 +19,7 @@ type SpotMapProps = {
   onBoundsChange: (bounds: MapBounds) => void
   onSelect: (id: string) => void
   onMapError: () => void
+  emptyOverlay?: ReactNode
 }
 
 function boundsToPayload(bounds: LatLngBounds): MapBounds {
@@ -66,6 +67,7 @@ export function SpotMap({
   onBoundsChange,
   onSelect,
   onMapError,
+  emptyOverlay = null,
 }: SpotMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
@@ -109,6 +111,7 @@ export function SpotMap({
           zoom: 15,
           zoomControl: true,
         })
+        map.attributionControl?.setPrefix(false)
         leaflet
           .tileLayer(readTileUrlTemplate(), {
             attribution:
@@ -240,48 +243,41 @@ export function SpotMap({
   }, [userLat, userLng, locateNonce])
 
   return (
-    <div className="uygunpark-map-shell relative z-0 isolate flex flex-col gap-2">
-      <div
-        ref={hostRef}
-        className="uygunpark-map relative z-0 isolate h-[52dvh] min-h-[340px] max-h-[520px] w-full shrink-0 overflow-hidden rounded-none border-y border-slate-200/80 sm:mx-4 sm:h-[28rem] sm:min-h-0 sm:max-h-none sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:border"
-      />
-      <div className="flex flex-col gap-2 px-4 py-1">
-        <ul
-          className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink"
-          aria-label="Pin renkleri"
-        >
-          <li className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-accent" aria-hidden />
-            10 dk üzeri
-          </li>
-          <li className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-amber-500" aria-hidden />
-            5–10 dk
-          </li>
-          <li className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-orange-500" aria-hidden />
-            5 dk altı
-          </li>
-          {userLat !== null && userLng !== null ? (
-            <li className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-blue-600" aria-hidden />
-              Konumun
-            </li>
-          ) : null}
-        </ul>
-        <p className="text-[13px] text-muted">
-          ©{' '}
-          <a
-            className="underline"
-            href="https://www.openstreetmap.org/copyright"
-            rel="noreferrer"
-            target="_blank"
-          >
-            OpenStreetMap
-          </a>{' '}
-          katkıda bulunanlar
-        </p>
+    <div className="uygunpark-map-shell relative z-0 isolate mx-4 flex flex-col gap-2 overflow-hidden rounded-2xl">
+      <div className="relative z-0 isolate overflow-hidden rounded-2xl">
+        <div
+          ref={hostRef}
+          className="uygunpark-map relative z-0 isolate h-[58dvh] min-h-[360px] max-h-[560px] w-full shrink-0 overflow-hidden rounded-2xl border border-slate-200/80 sm:h-[28rem] sm:min-h-0 sm:max-h-none"
+        />
+        {emptyOverlay ? (
+          <div className="pointer-events-none absolute inset-x-3 bottom-8 z-[500]">
+            {emptyOverlay}
+          </div>
+        ) : null}
       </div>
+      <ul
+        className="flex max-w-full items-center gap-2 overflow-x-auto rounded-full border border-slate-200/80 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-ink shadow-sm backdrop-blur"
+        aria-label="Pin renkleri"
+      >
+        <li className="inline-flex shrink-0 items-center gap-1.5">
+          <span className="size-2 rounded-full bg-accent" aria-hidden />
+          10 dk üzeri
+        </li>
+        <li className="inline-flex shrink-0 items-center gap-1.5">
+          <span className="size-2 rounded-full bg-amber-500" aria-hidden />
+          5–10 dk
+        </li>
+        <li className="inline-flex shrink-0 items-center gap-1.5">
+          <span className="size-2 rounded-full bg-orange-500" aria-hidden />
+          5 dk altı
+        </li>
+        {userLat !== null && userLng !== null ? (
+          <li className="inline-flex shrink-0 items-center gap-1.5">
+            <span className="size-2 rounded-full bg-blue-600" aria-hidden />
+            Konumun
+          </li>
+        ) : null}
+      </ul>
     </div>
   )
 }
